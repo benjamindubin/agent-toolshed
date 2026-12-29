@@ -1,0 +1,107 @@
+# Settings
+
+## Install prefix
+
+`script/setup` defaults to `$HOME/.local`. Set `--prefix DIR` to use another directory. Relative prefixes start at the working directory. Setup links `DIR/bin/toolshed` to the clone. Keep the clone in place and add `DIR/bin` to your path yourself, or run the command by path.
+
+Use the same prefix and clone for `--check` or `--uninstall`. Check reports a missing or conflicting link without writing. Uninstall leaves a file or a link to a different target alone. Setup changes no settings of another app without your yes. It adds a link to Toolshed's [skill](#the-skill), and [asks about Pi](#the-finder-for-pi).
+
+A relay is a program that passes requests on to a classifier and adds the credential. A small file, its descriptor, says how to reach it. To use a relay you already have, pass `--classifier-relay FILE` with an absolute descriptor path and `--classifier-model NAME` with a model served by that relay. Setup creates the Toolshed search settings only if they do not exist. Repeat both options with `--check` to verify the settings, check an HTTP relay's credential file without contacting the relay, and test whether a local Unix socket accepts connections. Setup does not read the credential value.
+
+If you already have other search settings, for example with a `catalog`, setup with these options stops and installs nothing. Run it without them, and add a `classifier` with `relayFile` and `model` to the search settings yourself.
+
+Uninstall removes a search settings file setup created only if it is unchanged. It leaves a preexisting or edited file and does not touch the descriptor or credential file. Use the same XDG paths for setup, check, and uninstall. Setup records the settings it owns in `${XDG_STATE_HOME:-$HOME/.local/state}/toolshed/setup-search.json`. If setup reports an old receipt, first try uninstall from the original clone with the original prefix and XDG paths. If the receipt is unreadable and the settings file is absent, back up the receipt before moving it out of the way and running setup again.
+
+## The skill
+
+The `toolshed-authoring` skill tells an agent how to write a catalog entry that other agents find and can use, and how to check the catalog. It also covers the first catalog, a paragraph that tells your agents to search it, a check for the startup report of a [home repository](../README.md#works-well-with), and how to take all of that out again. The agent shows you each change and waits for your yes.
+
+Setup links it into each program that has a folder on this computer: `~/.pi/agent/skills` for Pi and `~/.claude/skills` for Claude Code. If `PI_CODING_AGENT_DIR` or `CLAUDE_CONFIG_DIR` is set, it replaces `~/.pi/agent` or `~/.claude`. If a program already has another skill with this name, setup says where it is and leaves its own out. It never changes an entry that is not its own.
+
+`script/setup --skills off` removes the links, and `script/setup --skills on` brings them back. Each does nothing else. Setup saves the choice as `agentSkills`, `true` or `false`, in `$XDG_CONFIG_HOME/toolshed/setup.json`, or `~/.config/toolshed/setup.json` when XDG is not set, and later runs keep it. Start a new session afterwards. Uninstall removes the links and keeps the choice.
+
+## The finder for Pi
+
+Toolshed is also a Pi package with one extension. It gives the model the tool `find_tool`: the model names a job and gets the tools that fit, each with the call that works in this session. It searches every tool that the session can use, those of MCP servers included, and the programs of your catalog. You need no catalog for the tools of the session.
+
+The extension also takes the declarations of these tools out of the model's view, which shortens the start of each session. A hidden tool stays active: the model calls it through Pi's `codemode`, and the finder can find each one. Pi's own tools stay in view. If you set Pi's `codemode.mode` to `only`, Pi lists every tool itself, and that list stays.
+
+When you have started Pi at least once, `script/setup` asks in a terminal whether to hide these tools, and names what a yes changes in Pi's settings. It starts your Pi for a moment without asking a model, waits for your MCP servers and counts the tools. It then says how many tokens they take at the start of a session, how many they would take with the finder, and the difference, also when that is nothing. The figures are estimates with four characters for a token, as Pi makes them.
+
+After a yes, setup adds this clone to Pi's packages, and `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`. It sets `enabled` in `pi.json`, beside the [search settings](#search-settings). A no, `--uninstall` and `--hide-tools off` take out what setup added to Pi and nothing else. If you close the question, nothing changes. An uninstall also takes back the answer.
+
+`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. Changes apply to new sessions.
+
+| Key           | Default | Meaning                                                                                                                                                               |
+| ------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `false` | `true` turns the finder on.                                                                                                                                           |
+| `keepInView`  | `[]`    | Names of tools that stay in view, beside Pi's own.                                                                                                                    |
+| `named`       | `[]`    | Names of hidden tools that most sessions use. The start of a session shows how to call them, so that they need no search.                                             |
+| `allToolsFor` | `[]`    | Models that see every tool and get no finder, by ID or as `provider/ID`. In our tests, a small local model did fewer jobs right with hidden tools.                    |
+| `covers`      | `""`    | What your tools are for, in a few words, such as `"invoices, client matters and scans"`. It is added to the instruction that tells the model when to use `find_tool`. |
+| `texts`       | `{}`    | Shorter texts for tools in view, by tool name: `{"description": "...", "fields": {"path": "..."}}`. Fields without a text here lose theirs.                           |
+| `followUps`   | `[]`    | Hidden tools to name after a result: `{"after": "TOOL", "contains": "words in the result", "tools": ["NAME"]}`.                                                       |
+| `tools`       | `3`     | The most results of a search. A result that names a whole MCP server can hold several calls, see `serverForms`.                                                       |
+| `waitSeconds` | `3`     | The longest wait for a classifier. After it, the search goes by words, and the answer says so. `0` waits for the answer.                                              |
+| `serverForms` | `6`     | For a catalog entry that names a whole MCP server: up to this many tools are shown with their calls. A larger server gets a search inside it.                         |
+
+A value of the wrong kind counts as absent. The finder steps aside, and Pi works as without it, in four cases: `codemode` is off, the session's model is in `allToolsFor`, the run is a delegated one with grants of its own, or Toolshed's settings or catalog cannot be read. In the last case, a notice says why.
+
+With a [classifier](#search-settings), a search sends it the job, and the name and the start of the description of each of the session's tools. Of a catalog entry it sends the name and the aliases, or the start of the description when it has no aliases. This works for up to 254 tools and entries together. `"sendDescriptions": false` in the search settings keeps the descriptions back. With more, the search goes by words, and nothing is sent.
+
+## Catalog settings
+
+There is no default config or catalog path. Pass `--config FILE` to build or check. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
+
+The default build format is JSON. Set `--format markdown` to change it for a build or comparison. Build writes to standard output unless you give it `--output FILE`. A comparison needs the format used to build the file.
+
+The [reference](reference.md) defines the build config and command arguments. Catalog inputs and outputs are always explicit paths, on the command line or in the settings.
+
+## Search settings
+
+`find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` key of the default file, and accept no `--settings`. `build` and `check` without `--questions` do not read search settings.
+
+| Key                      | Meaning                                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog`                | Optional absolute path to the catalog that `find`, `show`, and `sources` read. Overridden by `--catalog`.                                                     |
+| `classifier.relayFile`   | Absolute path to an existing relay descriptor. Use this instead of `url`, `auth`, and `headers`.                                                              |
+| `classifier.url`         | Full System One endpoint URL, including its request path. Use HTTPS or loopback HTTP.                                                                         |
+| `classifier.model`       | Model name served by the endpoint.                                                                                                                            |
+| `classifier.auth.env`    | Environment variable that holds the credential. Omit `auth` when the endpoint needs no credential.                                                            |
+| `classifier.auth.header` | Header that carries the credential. Defaults to `Authorization`.                                                                                              |
+| `classifier.auth.prefix` | Prefix before the credential. Defaults to `Bearer `, including the space. Use `""` for no prefix.                                                             |
+| `classifier.headers`     | Optional map of non-secret HTTP header names and values, such as a route label expected by a relay. Use `auth` for credentials.                               |
+| `rankBar`                | Optional positive integer maximum rank required by `check --questions`. Defaults to `3`. Overridden by `--rank-bar N`.                                        |
+| `resultLimit`            | Optional number of tools that `find` shows at most from a classifier ranking, or `"all"`. Defaults to `3`. Overridden by `--limit`.                           |
+| `findMinScore`           | Optional lowest score, from 0 to 1, of a tool that `find` shows from the classifier. The best keyword match needs no score. Defaults to `0.02`.               |
+| `findMinShare`           | Optional lowest share, from 0 to 1, of the best tool's score that another tool from the classifier needs before `find` shows it too. Defaults to `0.1`.       |
+| `descriptionLength`      | Optional number of characters, 0 or more, that the classifier reads of the description of a tool without aliases. `0` sends no description. Defaults to `80`. |
+| `sendDescriptions`       | Optional `true` or `false`. With `false`, no description is sent to the classifier, whatever `descriptionLength` says. Defaults to `true`.                    |
+
+```json
+{
+  "classifier": {
+    "url": "https://classifier.example/v1/systemone",
+    "model": "example-model",
+    "auth": { "env": "TOOLSHED_CLASSIFIER_TOKEN" }
+  }
+}
+```
+
+A low `findMinScore` is deliberate. The scores of all tools in a request share a total of 1, so two tools that both fit can each score low. Without a classifier ranking, `resultLimit` and the lowest scores do not apply, because keyword order can put the right tool far down. `--limit N` still does.
+
+`check --questions` judges what these settings let `find` show, so a smaller `resultLimit` or a higher lowest score makes the check stricter.
+
+A relay descriptor uses one of two forms. An HTTP relay descriptor contains a base `url`, an absolute `tokenFile` path, an optional `tokenHeader` (default `x-broker-token`), and optional routing `headers`. A local Unix socket relay descriptor contains an absolute `socketPath` and optional routing `headers`, and rejects `url`, `tokenFile`, `tokenHeader`, and `encryptedNetwork`. Toolshed sends its requests to `/v1/systemone`: below the base `url`, which may already end in `/v1`, or through the socket.
+
+Toolshed requires owner-only regular files, never symlinks, for the descriptor and `tokenFile`. For a Unix socket relay, Toolshed connects directly to `socketPath` without reading socket file metadata first, and `script/setup` checks the socket by connecting to it. Toolshed reads the descriptor for each request without caching credentials. For HTTP relays, use HTTPS or loopback HTTP, and set `encryptedNetwork: true` only for an HTTP relay reached over an encrypted network you already trust.
+
+`find` sends the job to this endpoint, and `check --questions` sends each task question. With it go the name and aliases of every tool in scope, or the name and the start of the description of a tool without aliases. To keep all descriptions back, set `sendDescriptions` to `false`. Configure an endpoint you trust with those inputs. An unreadable explicit file or invalid settings exits with status 2.
+
+When the credential or relay is unavailable, a request fails, or there are more than 254 tools to ask about, `find` ranks by keywords and says so on standard error, and `check --questions` exits with status 2. If the endpoint refused a `find` request, the message names the HTTP status. Toolshed does not follow redirects. It repeats a request only when the endpoint refuses descriptions with status 413 or 422, once and without them.
+
+## Run grants
+
+A program that starts agents with limited access can write down what a run may use, in a JSON file called the run grants. `find` and `show` accept `--grants FILE` and then show only what that run can reach. The [reference](reference.md#run-grants) has the format, the matching rules and the `operations` field. `--grants FILE` takes precedence over `PI_DELEGATED_RUN_FOLDER`. When `--grants` is omitted and `PI_DELEGATED_RUN_FOLDER` is set in the environment, Toolshed reads `grants.json` from that folder. When neither is present, `find` and `show` read the full catalog. Grants limit the catalog and not the tools that a caller passes with `find --tools`.
+
+An invalid `PI_DELEGATED_RUN_FOLDER` path, a missing or unreadable grants file, or invalid JSON exits with status 2. Toolshed never falls back to the unfiltered catalog when grants filtering is active.

@@ -1,0 +1,7 @@
+{
+  "name": "table-box",
+  "version": "2.0.0",
+  "commands": [
+    { "name": "table-sum", "does": "Sum numeric columns in a table" }
+  ]
+}

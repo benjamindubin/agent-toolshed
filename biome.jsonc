@@ -1,0 +1,15 @@
+{
+  "files": {
+    "includes": [
+      "**",
+      "!!node_modules",
+      "!!package-lock.json",
+      "!!script/test-pool.mjs",
+      "!!skills",
+      "!!.test-cache"
+    ]
+  },
+  "formatter": { "indentStyle": "space" },
+  "linter": { "enabled": true },
+  "assist": { "enabled": true }
+}

@@ -1,0 +1,17 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "line-count",
+        "title": "Line count",
+        "description": "Count lines in remote text",
+        "inputSchema": { "type": "object" },
+        "outputSchema": { "type": "object" },
+        "annotations": { "readOnlyHint": true, "extension": "unverified" }
+      }
+    ],
+    "nextCursor": "next-page"
+  }
+}

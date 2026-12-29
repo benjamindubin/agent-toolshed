@@ -1,0 +1,145 @@
+# agent-toolshed
+
+An agent does not know your command-line programs unless your instructions name each one. And each tool that a Pi extension adds goes to the model with its full description in every request, used or not.
+
+With agent-toolshed, the agent asks for a tool in a few words, such as "make a photo smaller", and gets the one that fits and how to call it. In Pi, it can also keep the other tools out of the model's view until they are needed, so that a session starts smaller. Setup counts what that would save you before you choose.
+
+![Setup in a terminal: Pi shows the model 24 tools, hiding 20 of them saves about 775 tokens in each session, and setup asks whether to hide them](docs/setup-question.png)
+
+## What it needs
+
+- macOS or Linux
+- [Pi](https://pi.dev) 1.11.0 or later, for `find_tool` in Pi. Without Pi, agents and people use the `toolshed` command in a shell.
+- Node 22 or later
+- Git, to clone the repository
+
+You need no account. The search goes by words, or by meaning when you add a [classifier](docs/reference.md#the-classifier), a small model that picks one of many options.
+
+## Install
+
+```sh
+git clone https://github.com/benjamindubin/agent-toolshed.git
+cd agent-toolshed
+script/setup
+```
+
+Setup links `toolshed` into `$HOME/.local/bin`. If that directory is not on your path, run `export PATH="$HOME/.local/bin:$PATH"` in your current shell. Setup does not edit your shell profile. Keep the clone where it is, because everything runs from there.
+
+If you use Pi, setup counts the tools that Pi shows the model, says what hiding them would save, and asks. A yes adds `find_tool`, the finder, and hides the other tools behind it. For that, setup changes two lists in Pi's settings file. It adds this clone to `packages`, and `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`. To answer without the question, or to change your mind, run `script/setup --hide-tools on` or `script/setup --hide-tools off`.
+
+Setup also links the [`toolshed-authoring` skill](docs/settings.md#the-skill) into the skills folders of Pi and Claude Code, if you use them. `script/setup --skills off` takes it out again, and `--skills on` puts it back.
+
+`script/setup --check` says what is installed and changes nothing, and `script/setup --help` lists every option. `--prefix DIR` installs the command somewhere else. If you have a classifier, add it to the [search settings](docs/settings.md#search-settings).
+
+## Use
+
+A catalog is a file that lists your programs, what each one does and how to call it. In Pi or Claude Code, start a new session and ask:
+
+```text
+Set up a first Toolshed catalog for me.
+```
+
+The agent looks for the command-line programs that your instructions name, tries their help, and shows you an entry for each. It writes nothing before your yes. With another agent, or without one, [write a catalog by hand](#write-a-catalog-by-hand).
+
+From then on your agents find these programs by what they do, and you can take them out of your instructions.
+
+Now ask for something that one of your programs does, without naming it. If you said yes to hiding, you see the agent call `find_tool` in Pi and then use the program. Otherwise it searches in the shell, if you let the skill add the paragraph that tells it to:
+
+```console
+$ toolshed find make photo.png smaller
+photos-resize: pic resize FILE --width PIXELS --out NEW
+```
+
+Toolshed only answers. It never runs a tool, installs one, or gives permission to use one.
+
+### In Pi
+
+Pi already keeps the tools of MCP servers out of the model's view and lets the model search them by words. If you use only those, you may need nothing more.
+
+`find_tool` covers everything else as well: the tools of other extensions, your programs, and a search by meaning when you have a classifier. A hidden tool stays active, and the model calls it through Pi's `codemode`. Pi's own tools always stay in view. If the search cannot work, for example because its settings cannot be read, no tool is hidden. You can [keep more tools in view, or leave out a model](docs/settings.md#the-finder-for-pi).
+
+When the model needs a hidden tool, it looks it up first, which costs an extra request to the model. In our small test with one model, answers that needed the lookup took about 2.5 seconds longer. Your times will differ with the model and your tools.
+
+### In a shell
+
+| Command or key              | What it does                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `toolshed`                  | Print command help                                                                                         |
+| `toolshed --help`           | Print command help                                                                                         |
+| `toolshed --version`        | Print the version                                                                                          |
+| `toolshed <command> --help` | Print the arguments for one command                                                                        |
+| `toolshed build`            | Compile a catalog from supplied files                                                                      |
+| `toolshed check`            | Validate inputs, compare a generated file, or check task-question rankings                                 |
+| `toolshed find`             | Print the tools that fit a job, each with its ID and its call. `toolshed show ID` explains a catalog entry |
+| `toolshed show`             | Show one exact entry and its source, optionally filtered by grants                                         |
+| `toolshed sources`          | Inspect source provenance and hashes                                                                       |
+
+`find` works offline by default and lists keyword matches. To find tools by meaning, [configure a classifier](docs/settings.md#search-settings). `find` then shows at most three tools that fit, plus the best keyword match when there is room. When it uses keywords, it says so on standard error.
+
+Give `find` the job in your own words. It prints one short line for each tool that fits. For work that needs several tools, run it once for each job.
+
+To search tools that no catalog holds, pass them with `--tools FILE`, or with `--tools -` from standard input. The file is a JSON array of tools, each with a `name` and a `description`, as an agent's host lists them. `find` then needs no catalog, and searches both when it has one:
+
+```sh
+echo '[{"name":"page_shot","description":"Take a picture of a web page"}]' | toolshed find --tools - picture of a page
+```
+
+It prints `page_shot: page_shot`. See the [reference](docs/reference.md#query-and-rebuild) for tools that a catalog entry already covers.
+
+`toolshed check --questions` tests whether each entry is found for the questions you wrote for it. `find` and `show` can also be limited to what a restricted run of an agent may use, see [run grants](docs/settings.md#run-grants).
+
+See the [format and command reference](docs/reference.md) for evidence, ranking, and the checks for drift and task questions. See [the author guide](docs/for-package-authors.md) for the writing contract on tool names, descriptions, aliases, and the jobs that agents give `find`.
+
+### Write a catalog by hand
+
+Make a sample catalog in an empty working directory. These files declare a command without implying that it is installed.
+
+```sh
+cat > commands.json <<'EOF'
+{"commands":[{"name":"word-list","does":"List the words in a text file"}]}
+EOF
+cat > config.json <<'EOF'
+{"schema":"toolshed.config.v1","sources":[{"id":"example","adapter":"repo-commands","file":"commands.json"}]}
+EOF
+toolshed build --config config.json --output catalog.json
+toolshed find --catalog catalog.json words file
+toolshed show --catalog catalog.json word-list
+toolshed check --config config.json --catalog catalog.json
+```
+
+Find prints `word-list: word-list`, the ID of the one tool that fits and its call. Show returns the full entry and its source. The entry says only what you wrote, not that the program is installed. Check prints `OK` when the catalog matches a fresh build.
+
+### How well it finds
+
+The search was tried with 120 short jobs on 250 tools of five public MCP servers, with their own names and descriptions.
+
+| Search                                          | The right tool among the three shown | The right tool first |
+| ----------------------------------------------- | ------------------------------------ | -------------------- |
+| Toolshed with a classifier and its own defaults | 117 (98%)                            | 109 (91%)            |
+| Toolshed by words, without a classifier         | 106 (88%)                            | 83 (69%)             |
+| Pi's own search by words                        | 98 (82%)                             | 74 (62%)             |
+
+[How we measured](docs/how-well-it-finds.md) has the jobs, the limits and a second trial.
+
+## Run the tests
+
+Use npm 10 or later for the development dependencies. Install shfmt, ShellCheck, gitleaks, Semgrep, and osv-scanner at the versions listed in `repo.json`. Semgrep and osv-scanner use the network. Classifier tests use a local fixture server, not a live classifier.
+
+```sh
+npm ci
+script/test
+```
+
+The test script names any missing system checker it skips. Set `CHECK_REQUIRE_ALL=1` to require all checkers.
+
+## Uninstall
+
+Run `script/setup --uninstall` from the clone that installed the command. If you used `--prefix DIR`, supply the same option. If an agent added a catalog, a paragraph or a startup check for you, ask it to take Toolshed out again first. Uninstall tells you when your settings still name a catalog.
+
+Uninstall removes the command link from that clone, the skill's links, any unchanged search settings it created, and what setup added to Pi. It leaves your relay descriptor, credential, catalogs, inputs, other commands, your choice about the skill, and any search settings you created or edited. If you added the Pi package yourself, remove it with `pi remove` and the path of your clone.
+
+## Works well with
+
+These packages work beside agent-toolshed. Each is optional: agent-toolshed needs none of them, and none of them needs agent-toolshed.
+
+- [home-repo-template](https://github.com/benjamindubin/home-repo-template) creates a home repository for the Pi coding agent, with instructions, skills and pointers to your other repositories. In such a home, the skill keeps the catalog beside your instructions, and can add a check to the startup report that tells you when the catalog is out of date.

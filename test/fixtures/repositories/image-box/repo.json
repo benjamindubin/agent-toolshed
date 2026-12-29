@@ -1,0 +1,5 @@
+{
+  "name": "image-box",
+  "version": "3.0.0",
+  "commands": [{ "name": "image-size", "does": "Read image width and height" }]
+}

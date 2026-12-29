@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The Git database and locally installed npm dependencies are not working-tree source."
+paths = ['''^\.git(?:/|$)''', '''^node_modules(?:/|$)''']

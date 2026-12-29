@@ -1,0 +1,224 @@
+{
+  "schema": "badaios.repo.v1",
+  "name": "agent-toolshed",
+  "description": "Helps Pi and other agents find the right tool for a job among their tools and your programs, and shows how to call it.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "visibility": "public",
+  "badaios_settings": "none",
+  "needs": [
+    {
+      "name": "node",
+      "min": "22",
+      "origin": "third-party",
+      "use": "Runs setup, toolshed, and the test suite"
+    },
+    {
+      "name": "git",
+      "min": "2.28",
+      "origin": "third-party",
+      "use": "Obtains the checkout"
+    },
+    {
+      "name": "npm",
+      "min": "10",
+      "origin": "third-party",
+      "use": "Installs development dependencies"
+    },
+    {
+      "name": "pi",
+      "min": "1.11.0",
+      "origin": "third-party",
+      "use": "Optional. Loads the extension with find_tool"
+    },
+    {
+      "name": "shfmt",
+      "min": "3.14.1",
+      "origin": "third-party",
+      "use": "Checks shell formatting"
+    },
+    {
+      "name": "ShellCheck",
+      "min": "0.11.0",
+      "origin": "third-party",
+      "use": "Lints shell scripts"
+    },
+    {
+      "name": "gitleaks",
+      "min": "8.30.1",
+      "origin": "third-party",
+      "use": "Scans for committed and uncommitted secrets"
+    },
+    {
+      "name": "Semgrep",
+      "min": "1.184.0",
+      "origin": "third-party",
+      "use": "Scans code and tests for unsafe patterns"
+    },
+    {
+      "name": "osv-scanner",
+      "min": "2.7.0",
+      "origin": "third-party",
+      "use": "Scans the npm lockfile for known vulnerabilities"
+    }
+  ],
+  "commands": [
+    {
+      "name": "toolshed",
+      "does": "Builds and searches a tool catalog without starting other processes",
+      "options": ["--help", "--version"],
+      "subcommands": [
+        {
+          "name": "build",
+          "does": "Compile a catalog from supplied files",
+          "options": ["--config", "--format", "--output"]
+        },
+        {
+          "name": "check",
+          "does": "Validate inputs, compare a generated file, or check task-question rankings",
+          "options": [
+            "--catalog",
+            "--config",
+            "--format",
+            "--questions",
+            "--rank-bar",
+            "--settings"
+          ]
+        },
+        {
+          "name": "find",
+          "does": "Print the tools that fit a job, each with its ID and its call. `toolshed show ID` explains a catalog entry",
+          "options": [
+            "--catalog",
+            "--grants",
+            "--limit",
+            "--open",
+            "--settings",
+            "--tools",
+            "--wait"
+          ]
+        },
+        {
+          "name": "show",
+          "does": "Show one exact entry and its source, optionally filtered by grants",
+          "options": [
+            "--account",
+            "--catalog",
+            "--grants",
+            "--placement",
+            "--source"
+          ]
+        },
+        {
+          "name": "sources",
+          "does": "Inspect source provenance and hashes",
+          "options": ["--account", "--catalog", "--placement", "--source"]
+        }
+      ]
+    }
+  ],
+  "pi_tools": [
+    {
+      "name": "find_tool",
+      "does": "Find the tool of the session or the program of the catalog that does a job, and how to call it"
+    }
+  ],
+  "slash_commands": [],
+  "preferences": [
+    {
+      "key": "agentSkills",
+      "question": "Whether setup links the toolshed-authoring skill into Pi and Claude Code",
+      "default": true
+    },
+    {
+      "key": "rankBar",
+      "question": "Maximum rank position an entry must reach for its task questions during toolshed check --questions",
+      "default": 3
+    },
+    {
+      "key": "resultLimit",
+      "question": "How many tools find shows at most from a classifier ranking, or all",
+      "default": 3
+    },
+    {
+      "key": "descriptionLength",
+      "question": "How many characters of the description of a tool without aliases the classifier reads",
+      "default": 80
+    },
+    {
+      "key": "sendDescriptions",
+      "question": "Whether descriptions of tools without aliases go to the classifier",
+      "default": true
+    },
+    {
+      "key": "enabled",
+      "question": "Whether the finder for Pi is on, in pi.json",
+      "default": false
+    },
+    {
+      "key": "keepInView",
+      "question": "Which tools stay in view beside Pi's own, in pi.json",
+      "default": []
+    },
+    {
+      "key": "allToolsFor",
+      "question": "Which models see every tool and get no finder, in pi.json",
+      "default": []
+    },
+    {
+      "key": "catalog",
+      "question": "Which catalog find, show and sources read without --catalog",
+      "default": null
+    },
+    {
+      "key": "findMinScore",
+      "question": "The lowest score of a tool that find shows from the classifier",
+      "default": 0.02
+    },
+    {
+      "key": "findMinShare",
+      "question": "The lowest share of the best score that another tool needs",
+      "default": 0.1
+    },
+    {
+      "key": "named",
+      "question": "Which hidden tools the start of a session names with their calls, in pi.json",
+      "default": []
+    },
+    {
+      "key": "covers",
+      "question": "What the person's tools are for, in a few words, in pi.json",
+      "default": ""
+    },
+    {
+      "key": "texts",
+      "question": "Shorter texts for tools in view, in pi.json",
+      "default": {}
+    },
+    {
+      "key": "followUps",
+      "question": "Which hidden tools to name after a result, in pi.json",
+      "default": []
+    },
+    {
+      "key": "tools",
+      "question": "The most results of a search in Pi, in pi.json",
+      "default": 3
+    },
+    {
+      "key": "waitSeconds",
+      "question": "The longest wait for a classifier in Pi, in pi.json",
+      "default": 3
+    },
+    {
+      "key": "serverForms",
+      "question": "How many tools of a whole MCP server are shown with their calls, in pi.json",
+      "default": 6
+    }
+  ],
+  "secrets": [],
+  "owner_steps": [],
+  "hooks": [],
+  "jobs": [],
+  "message_catalog": "test/fixtures/messages.jsonl"
+}

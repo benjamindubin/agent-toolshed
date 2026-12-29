@@ -1,0 +1,13 @@
+{
+  "tools": [
+    {
+      "name": "page-index",
+      "description": "Index page headings",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "page": { "type": "string" } }
+      },
+      "outputSchema": false
+    }
+  ]
+}

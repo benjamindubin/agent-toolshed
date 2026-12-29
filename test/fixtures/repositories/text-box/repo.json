@@ -1,0 +1,5 @@
+{
+  "name": "text-box",
+  "version": "1.0.0",
+  "commands": [{ "name": "line-count", "does": "Count lines in a text file" }]
+}

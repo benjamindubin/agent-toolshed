@@ -1,0 +1,54 @@
+{
+  "schema": "toolshed.declarations.v1",
+  "entries": [
+    {
+      "id": "weekly-summary",
+      "kind": "workflow",
+      "name": "weekly summary",
+      "description": "Produce a weekly text report",
+      "aliases": ["digest"],
+      "tags": ["report", "text"],
+      "category": "reporting",
+      "owner": "reporting team",
+      "interface": "https://example.invalid/workflow",
+      "requirements": [
+        "read access to the input folder",
+        "credential reference: REPORT_READER"
+      ],
+      "sideEffects": ["writes a report when run"],
+      "lifecycle": "active",
+      "runtime": {
+        "starts_processes": false,
+        "heavy": false,
+        "launch": "none",
+        "owner": "batch team"
+      },
+      "observations": [
+        {
+          "facet": "verified",
+          "value": true,
+          "origin": "recorded sample run",
+          "observedAt": "2025-02-01T09:00:00Z",
+          "context": "test data",
+          "reference": "sample report"
+        },
+        {
+          "facet": "verified",
+          "value": false,
+          "origin": "later run",
+          "observedAt": "2025-02-02T09:00:00Z"
+        },
+        { "facet": "assigned", "value": false, "origin": "assignment record" },
+        { "facet": "installed", "value": null, "origin": "not inspected" }
+      ]
+    },
+    { "kind": "skill", "name": "old guide", "lifecycle": "retired" },
+    {
+      "kind": "agent",
+      "name": "report helper",
+      "lifecycle": "disabled",
+      "runtime": { "launch": false }
+    },
+    { "kind": "workflow", "name": "future summary", "lifecycle": "placeholder" }
+  ]
+}

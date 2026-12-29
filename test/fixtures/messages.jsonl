@@ -1,0 +1,134 @@
+{"key":"cli.help","kind":"usage","text":"Usage: toolshed <command> [options]\n\n  build   Compile a catalog from supplied files\n  check   Validate inputs, compare a generated file, or check task-question rankings\n  find    Print the tools that fit a job, each with its ID and its call. `toolshed show ID` explains a catalog entry\n  show    Show one exact entry and its source, optionally filtered by grants\n  sources Inspect source provenance and hashes\n\nRun toolshed <command> --help for its arguments.\nGlobal options: --help, --version.","file":"lib/cli.mjs"}
+{"key":"cli.help.build","kind":"usage","text":"Usage: toolshed build --config FILE [--format json|markdown] [--output FILE]\n\nCompile a catalog from supplied files.","file":"lib/cli.mjs"}
+{"key":"cli.help.check","kind":"usage","text":"Usage: toolshed check --config FILE [--catalog FILE [--format json|markdown]] [--questions [--settings FILE] [--rank-bar N]]\n       toolshed check --catalog FILE --questions [--settings FILE] [--rank-bar N]\n\nValidate inputs, compare a generated file, or check task-question rankings.","file":"lib/cli.mjs"}
+{"key":"cli.help.find","kind":"usage","text":"Usage: toolshed find [--catalog FILE] [--tools FILE|-] [--limit N|all] [--wait SECONDS] [--open] [--grants FILE] [--settings FILE] [--] JOB...\n\nPrint the tools that fit a job, each with its ID and its call. `toolshed show ID` explains a catalog entry.","file":"lib/cli.mjs"}
+{"key":"cli.help.show","kind":"usage","text":"Usage: toolshed show [--catalog FILE] [--grants FILE] [--source ID] [--account LABEL] [--placement LABEL] [--] ID\n\nShow one exact entry and its source, optionally filtered by grants.\nUse --account= or --placement= to match an omitted scope label.","file":"lib/cli.mjs"}
+{"key":"cli.help.sources","kind":"usage","text":"Usage: toolshed sources [--catalog FILE] [--source ID] [--account LABEL] [--placement LABEL]\n\nInspect source provenance and hashes.\nUse --account= or --placement= to match an omitted scope label.","file":"lib/cli.mjs"}
+{"key":"cli.check.ok","kind":"check","text":"OK","file":"lib/cli.mjs"}
+{"key":"cli.check.drift","kind":"error","text":"toolshed: catalog \"catalog.json\" differs from a fresh build. Regenerate it with toolshed build and the same config and format.","file":"lib/cli.mjs"}
+{"key":"cli.check.rank.missing-questions","kind":"error","text":"toolshed: entry \"word-list\" ([\"example\",null,null]) has no taskQuestions","file":"lib/rank-check.mjs"}
+{"key":"cli.check.rank.no-terms","kind":"error","text":"toolshed: entry \"alpha\" ([\"example\",null,null]) question \"???\" has no search terms","file":"lib/rank-check.mjs"}
+{"key":"cli.check.rank.uses-entry-name","kind":"error","text":"toolshed: entry \"alpha\" ([\"example\",null,null]) question \"Search archive output for errors\" uses the entry name \"Archive output\"","file":"lib/rank-check.mjs"}
+{"key":"cli.check.rank.miss","kind":"error","text":"toolshed: entry \"alpha\" ([\"example\",null,null]) did not appear in the results (required rank 3 or better) for \"unrelated astronomy telescope question\"","file":"lib/rank-check.mjs"}
+{"key":"cli.check.classifier-unavailable","kind":"error","text":"toolshed: Classifier search unavailable. Could not verify task-question rankings.","file":"lib/messages.mjs"}
+{"key":"cli.check.too-many-tools","kind":"error","text":"toolshed: The classifier takes at most 254 tools at once, and this catalog has 255. Could not verify task-question rankings.","file":"lib/messages.mjs"}
+{"key":"cli.find.too-many-tools","kind":"warning","text":"toolshed: The classifier takes at most 254 tools at once, and this search has 255. Used keyword search.","file":"lib/messages.mjs"}
+{"key":"cli.error.unknown-command","kind":"error","text":"toolshed: unknown command \"invalid\". See toolshed --help.","file":"lib/cli.mjs"}
+{"key":"cli.error.duplicate-option","kind":"error","text":"toolshed: --config can only be supplied once","file":"lib/cli.mjs"}
+{"key":"cli.error.blank-option","kind":"error","text":"toolshed: --config requires a nonblank value","file":"lib/cli.mjs"}
+{"key":"cli.error.missing-config","kind":"error","text":"toolshed: --config FILE is required","file":"lib/cli.mjs"}
+{"key":"cli.error.invalid-format","kind":"error","text":"toolshed: --format must be json or markdown","file":"lib/cli.mjs"}
+{"key":"cli.error.format-needs-catalog","kind":"error","text":"toolshed: --format requires --catalog with check","file":"lib/cli.mjs"}
+{"key":"cli.error.format-needs-config","kind":"error","text":"toolshed: --format requires --config with check","file":"lib/cli.mjs"}
+{"key":"cli.error.settings-needs-questions","kind":"error","text":"toolshed: --settings requires --questions with check","file":"lib/cli.mjs"}
+{"key":"cli.error.rank-bar-needs-questions","kind":"error","text":"toolshed: --rank-bar requires --questions with check","file":"lib/cli.mjs"}
+{"key":"cli.error.invalid-rank-bar","kind":"error","text":"toolshed: --rank-bar must be a positive integer","file":"lib/cli.mjs"}
+{"key":"cli.error.missing-catalog","kind":"error","text":"toolshed: --catalog FILE is required, or a catalog in the settings file, or --tools FILE","file":"lib/cli.mjs"}
+{"key":"cli.error.blank-job","kind":"error","text":"toolshed: find requires a job","file":"lib/cli.mjs"}
+{"key":"cli.error.invalid-limit","kind":"error","text":"toolshed: --limit must be a positive integer or all","file":"lib/cli.mjs"}
+{"key":"cli.error.invalid-show-id","kind":"error","text":"toolshed: show requires exactly one nonblank entry ID","file":"lib/cli.mjs"}
+{"key":"cli.find.settings.unreadable","kind":"error","text":"toolshed: Could not read the Toolshed search settings file.","file":"lib/messages.mjs"}
+{"key":"cli.find.settings.invalid","kind":"error","text":"toolshed: Invalid Toolshed search settings. See docs/settings.md.","file":"lib/messages.mjs"}
+{"key":"cli.find.fallback","kind":"warning","text":"toolshed: Classifier search unavailable. Used keyword search.","file":"lib/messages.mjs"}
+{"key":"cli.find.refused","kind":"warning","text":"toolshed: The classifier refused the request (HTTP 422). Used keyword search.","file":"lib/messages.mjs"}
+{"key":"cli.find.keyword","kind":"info","text":"toolshed: Keyword search.","file":"lib/messages.mjs"}
+{"key":"cli.find.by-words","kind":"info","text":"toolshed: The classifier found no tool that fits. This is the best keyword match.","file":"lib/messages.mjs"}
+{"key":"cli.find.empty-scope","kind":"info","text":"toolshed: No tools in the selected scope.","file":"lib/messages.mjs"}
+{"key":"cli.error.ambiguous-entry","kind":"error","text":"toolshed: entry ID \"word-list\" is ambiguous. Filter the candidates with --source, --account, or --placement: [\"alpha\",null,null], [\"beta\",null,null]","file":"lib/cli.mjs"}
+{"key":"cli.error.unwritable-output","kind":"error","text":"toolshed: output stream is not writable","file":"lib/cli.mjs"}
+{"key":"cli.error.closed-output","kind":"error","text":"toolshed: output stream closed before the write finished","file":"lib/cli.mjs"}
+{"key":"catalog.error.conflicting-source","kind":"error","text":"toolshed: config \"conflict-source.json\".sources[1]: conflicting identity [\"example\",null,null], first defined at config \"conflict-source.json\".sources[0]. Use distinct IDs or scopes.","file":"lib/catalog.mjs"}
+{"key":"catalog.error.conflicting-entry","kind":"error","text":"toolshed: config \"conflict-entry.json\".sources[0] source [\"example\",null,null] file \"conflict-declarations.json\" row 2: conflicting identity [\"example\",null,null,\"word-list\"], first defined at config \"conflict-entry.json\".sources[0] source [\"example\",null,null] file \"conflict-declarations.json\" row 1. Use distinct IDs or scopes.","file":"lib/catalog.mjs"}
+{"key":"catalog.error.duplicate-source","kind":"error","text":"toolshed: catalog \"dup-source-catalog.json\": duplicate source identity [\"example\",null,null]","file":"lib/catalog.mjs"}
+{"key":"catalog.error.duplicate-entry","kind":"error","text":"toolshed: catalog \"dup-entry-catalog.json\": duplicate entry identity [\"example\",null,null,\"word-list\"]","file":"lib/catalog.mjs"}
+{"key":"catalog.error.missing-source","kind":"error","text":"toolshed: catalog \"missing-source-catalog.json\": entry [\"example\",null,null,\"word-list\"] references a missing source","file":"lib/catalog.mjs"}
+{"key":"catalog.error.cannot-resolve","kind":"error","text":"toolshed: config \"config.json\": cannot resolve file (ENOENT)","file":"lib/catalog.mjs"}
+{"key":"io.error.cannot-read","kind":"error","text":"toolshed: config \"missing.json\": cannot read file (ENOENT)","file":"lib/io.mjs"}
+{"key":"io.error.not-regular-file","kind":"error","text":"toolshed: config \"directory\": cannot read file (expected a regular file)","file":"lib/io.mjs"}
+{"key":"io.error.nonfinite-number","kind":"error","text":"toolshed: config \"huge.json\": invalid UTF-8 JSON (number outside the finite JavaScript range)","file":"lib/io.mjs"}
+{"key":"io.error.replace-input","kind":"error","text":"toolshed: output \"/example/config.json\": cannot write file (output must not replace an input file)","file":"lib/io.mjs"}
+{"key":"io.error.output-write","kind":"error","text":"toolshed: output \"/example/missing/catalog.json\": cannot write file (ENOENT)","file":"lib/io.mjs"}
+{"key":"schema.error.jsonrpc-id","kind":"error","text":"toolshed: config \"mcp-bad-id-config.json\".sources[0] source [\"example\",null,null] file \"mcp-bad-id.json\".id: expected a JSON-RPC response ID (string, number, or null)","file":"lib/schema.mjs"}
+{"key":"schema.error.jsonrpc-error","kind":"error","text":"toolshed: config \"mcp-error-config.json\".sources[0] source [\"example\",null,null] file \"mcp-error.json\": expected a successful JSON-RPC tools/list response","file":"lib/schema.mjs"}
+{"key":"schema.error.sha256","kind":"error","text":"toolshed: catalog \"bad-sha-catalog.json\".sources[0].sha256: expected a SHA-256 hex digest","file":"lib/schema.mjs"}
+{"key":"validation.error.object","kind":"error","text":"toolshed: config \"not-object.json\": expected an object","file":"lib/validation.mjs"}
+{"key":"validation.error.unknown-field","kind":"error","text":"toolshed: config \"unknown-field.json\": unknown field \"extra\"","file":"lib/validation.mjs"}
+{"key":"validation.error.string","kind":"error","text":"toolshed: config \"bad-string.json\".sources[0].context: expected a string","file":"lib/validation.mjs"}
+{"key":"validation.error.nonblank","kind":"error","text":"toolshed: config \"blank-id.json\".sources[0].id: expected a nonblank string","file":"lib/validation.mjs"}
+{"key":"validation.error.boolean","kind":"error","text":"toolshed: config \"bad-bool.json\".sources[0] source [\"example\",null,null] file \"bad-bool-decl.json\".entries[0].runtime.heavy: expected a boolean","file":"lib/validation.mjs"}
+{"key":"validation.error.array","kind":"error","text":"toolshed: config \"bad-array.json\".sources: expected an array","file":"lib/validation.mjs"}
+{"key":"validation.error.one-of","kind":"error","text":"toolshed: config \"bad-schema.json\".schema: expected toolshed.config.v1","file":"lib/validation.mjs"}
+{"key":"grants.error.run-folder-invalid","kind":"error","text":"toolshed: PI_DELEGATED_RUN_FOLDER must name an absolute directory path.","file":"lib/messages.mjs"}
+{"key":"grants.error.unreadable","kind":"error","text":"toolshed: Could not read the run grants file.","file":"lib/messages.mjs"}
+{"key":"grants.error.invalid","kind":"error","text":"toolshed: Invalid run grants file.","file":"lib/messages.mjs"}
+{"key":"setup.error.missing-node","kind":"error","text":"setup: Node 22 or later is required","file":"script/setup"}
+{"key":"setup.usage","kind":"usage","text":"Usage: script/setup [--prefix DIR] [--check | --uninstall]\n       [--classifier-relay FILE --classifier-model NAME]\n       script/setup --skills on | --skills off\n       script/setup --hide-tools on | --hide-tools off\nDefault prefix: $HOME/.local","file":"lib/setup.mjs"}
+{"key":"setup.error.missing","kind":"error","text":"setup: Missing /example/prefix/bin/toolshed. Run script/setup with the same prefix.","file":"lib/setup.mjs"}
+{"key":"setup.installed","kind":"setup","text":"Installed: /example/prefix/bin/toolshed\nSetup found no folder of Pi or Claude Code, so it added no skill. Start Pi or Claude Code once, then run script/setup again.","file":"lib/setup.mjs"}
+{"key":"setup.check.installed","kind":"check","text":"Installed: /example/prefix/bin/toolshed\nSetup found no folder of Pi or Claude Code, so it added no skill. Start Pi or Claude Code once, then run script/setup again.","file":"lib/setup.mjs"}
+{"key":"setup.uninstalled","kind":"setup","text":"Removed /example/prefix/bin/toolshed","file":"lib/setup.mjs"}
+{"key":"setup.uninstall.absent","kind":"setup","text":"No link from this clone at /example/prefix/bin/toolshed. Left unchanged.","file":"lib/setup.mjs"}
+{"key":"setup.error.conflict","kind":"error","text":"setup: /example/prefix/bin/toolshed belongs to another installation or file. Left unchanged.","file":"lib/setup.mjs"}
+{"key":"setup.error.duplicate-option","kind":"error","text":"setup: --prefix can only be supplied once","file":"lib/setup.mjs"}
+{"key":"setup.error.help-other-options","kind":"error","text":"setup: --help takes no other options","file":"lib/setup.mjs"}
+{"key":"setup.error.check-and-uninstall","kind":"error","text":"setup: --check and --uninstall are separate operations","file":"lib/setup.mjs"}
+{"key":"setup.error.blank-prefix","kind":"error","text":"setup: --prefix requires a nonblank directory","file":"lib/setup.mjs"}
+{"key":"setup.error.old-node","kind":"error","text":"setup: Node 22 or later is required","file":"lib/setup.mjs"}
+{"key":"setup.skill.linked","kind":"setup","text":"Pi has the toolshed-authoring skill. Start a new session to use it.","file":"lib/messages.mjs"}
+{"key":"setup.skill.off","kind":"setup","text":"The toolshed-authoring skill is off. Turn it on with script/setup --skills on.","file":"lib/messages.mjs"}
+{"key":"setup.skill.missing","kind":"error","text":"Pi does not have the toolshed-authoring skill. Run script/setup to add it.","file":"lib/messages.mjs"}
+{"key":"setup.skill.still-there","kind":"error","text":"Pi still has the toolshed-authoring skill, which is off. Run script/setup to remove it.","file":"lib/messages.mjs"}
+{"key":"setup.skill.other","kind":"setup","text":"Pi already has another toolshed-authoring skill at /example/SKILL.md, so setup left its own out.","file":"lib/messages.mjs"}
+{"key":"setup.skill.twice","kind":"error","text":"Pi has two toolshed-authoring skills: another one at /example/SKILL.md, and Toolshed's own. Run script/setup to remove Toolshed's own.","file":"lib/messages.mjs"}
+{"key":"setup.skill.in-the-way","kind":"setup","text":"Pi does not have the toolshed-authoring skill, because something else is at /example.","file":"lib/messages.mjs"}
+{"key":"setup.skill.no-program","kind":"setup","text":"Setup found no folder of Pi or Claude Code, so it added no skill. Start Pi or Claude Code once, then run script/setup again.","file":"lib/messages.mjs"}
+{"key":"setup.skill.choice","kind":"error","text":"/example must hold agentSkills as true or false. Correct or delete the file, then run setup again.","file":"lib/messages.mjs"}
+{"key":"setup.skill.flag","kind":"error","text":"--skills takes on or off, and no other option","file":"lib/messages.mjs"}
+{"key":"finder.description","kind":"info","text":"Find the right tool for a job and how to call it.","file":"lib/messages.mjs"}
+{"key":"finder.job","kind":"info","text":"The whole job in a few words: action, object, account. Or an exact ID or tool name from an answer, for its details.","file":"lib/messages.mjs"}
+{"key":"finder.rule","kind":"info","text":"Use a declared tool at once for what it does. For any other job, and before you write a script of your own, call find_tool first, together with your other first calls. Give it the whole job in at most ten words (\"check a quotation on a web page\"), not the step you plan. Ask once for each part, such as making a file and checking how it looks. Use the tool it gives. Not for reading, searching or changing files. If nothing fits, ask once in other words, then say so.","file":"lib/messages.mjs"}
+{"key":"finder.rule-covers","kind":"info","text":"Use a declared tool at once for what it does. For any other job, and before you write a script of your own, call find_tool first, together with your other first calls. Give it the whole job in at most ten words (\"check a quotation on a web page\"), not the step you plan. Ask once for each part, such as making a file and checking how it looks. It knows tools for invoices and scans. Use the tool it gives. Not for reading, searching or changing files. If nothing fits, ask once in other words, then say so.","file":"lib/messages.mjs"}
+{"key":"finder.named","kind":"info","text":"No need to ask for these. In codemode, return await: tools.water({room}).","file":"lib/messages.mjs"}
+{"key":"finder.in-codemode","kind":"info","text":"in codemode, return await tools.water({room})","file":"lib/messages.mjs"}
+{"key":"finder.direct","kind":"info","text":"call water directly","file":"lib/messages.mjs"}
+{"key":"finder.live","kind":"info","text":"water: call water directly\n  Water the plants.","file":"lib/messages.mjs"}
+{"key":"finder.requires","kind":"info","text":"Requires: A watering can","file":"lib/messages.mjs"}
+{"key":"finder.changes","kind":"info","text":"Changes: The soil gets wet","file":"lib/messages.mjs"}
+{"key":"finder.nothing","kind":"info","text":"No tool fits. Ask once more in other words. If nothing fits then either, say so and use what you would otherwise use.","file":"lib/messages.mjs"}
+{"key":"finder.server-absent","kind":"info","text":"The MCP server garden is not connected in this session.","file":"lib/messages.mjs"}
+{"key":"finder.server-large","kind":"info","text":"MCP server garden, 40 tools. In codemode, find the right ones first: return await api({ query: \"water the plants\", namespace: \"mcp__garden\" })","file":"lib/messages.mjs"}
+{"key":"finder.pending","kind":"info","text":"Still connecting, so not searched: mcp__garden. Ask again if you need one of them.","file":"lib/messages.mjs"}
+{"key":"finder.follow-ups","kind":"info","text":"To follow up, from codemode: tools.dry.","file":"lib/messages.mjs"}
+{"key":"finder.failed","kind":"error","text":"Toolshed gave no answer: exit 2","file":"lib/messages.mjs"}
+{"key":"finder.aside","kind":"warning","text":"Toolshed cannot search, so every tool stays in view. Invalid catalog.","file":"lib/messages.mjs"}
+{"key":"cli.find.too-slow","kind":"warning","text":"The classifier did not answer within 3 seconds. Used keyword search. Change the time with --wait, or leave --wait out to wait for the answer.","file":"lib/messages.mjs"}
+{"key":"cli.find.wait","kind":"error","text":"--wait must be a number of seconds above 0","file":"lib/messages.mjs"}
+{"key":"cli.show.catalog","kind":"error","text":"--catalog FILE is required, or a catalog in the settings file","file":"lib/messages.mjs"}
+{"key":"cli.find.held","kind":"info","text":"this run may use: read, search","file":"lib/messages.mjs"}
+{"key":"setup.finder.counting","kind":"setup","text":"Counting the tools in your Pi. No model is asked.","file":"lib/messages.mjs"}
+{"key":"setup.finder.count","kind":"setup","text":"Your Pi shows the model 26 tools at the start of each session, about 2,848 tokens.\nWith hiding, 21 of them leave its view, and the start takes about 1,394 tokens.\nThat saves about 1,454 tokens in each session. It saves more with each tool you add that Pi shows in full.\nNot counted, because there was no answer: desk.\nThe model finds a hidden tool with find_tool and can always use it.","file":"lib/messages.mjs"}
+{"key":"setup.finder.count-nothing","kind":"setup","text":"Your Pi shows the model 26 tools at the start of each session, about 785 tokens.\nWith hiding, 21 of them leave its view, and the start takes about 1,394 tokens.\nThat saves nothing today: it takes about 609 tokens more. It starts to save when you add more tools that Pi shows in full.\nThe model finds a hidden tool with find_tool and can always use it.","file":"lib/messages.mjs"}
+{"key":"setup.finder.no-count","kind":"setup","text":"Pi gave no answer, so its tools could not be counted. You can still choose.","file":"lib/messages.mjs"}
+{"key":"setup.finder.first-catalog","kind":"setup","text":"You have no catalog yet. To list your command-line programs, start a new session and tell your agent: Set up a first Toolshed catalog for me.","file":"lib/messages.mjs"}
+{"key":"setup.finder.catalog-left","kind":"setup","text":"The catalog /example/catalog.json is still there, with anything an agent added to use it. To have your agent take these out, run script/setup again, tell your agent to take Toolshed out, and then uninstall.","file":"lib/messages.mjs"}
+{"key":"setup.finder.question","kind":"setup","text":"Hide the tools? [y/N]","file":"lib/messages.mjs"}
+{"key":"setup.finder.on","kind":"setup","text":"Hiding is on. Start a new Pi session to use it. packages holds this folder and defaultTools holds codemode in Pi's settings, /example/settings.json. script/setup --hide-tools off takes out what setup added.","file":"lib/messages.mjs"}
+{"key":"setup.finder.changes","kind":"setup","text":"A yes adds this folder to packages and codemode to defaultTools in Pi's settings, /example/settings.json. script/setup --hide-tools off takes both out again.","file":"lib/messages.mjs"}
+{"key":"setup.finder.no-reply","kind":"setup","text":"No answer, so nothing changed in Pi.","file":"lib/messages.mjs"}
+{"key":"setup.finder.removed-rest","kind":"setup","text":"No command link from this clone at /example/bin/toolshed. Removed what setup added: its entries in Pi, the skill's links and unchanged search settings, as far as there were any.","file":"lib/messages.mjs"}
+{"key":"setup.finder.off","kind":"setup","text":"Hiding is off. Turn it on with script/setup --hide-tools on.","file":"lib/messages.mjs"}
+{"key":"setup.finder.is-off","kind":"check","text":"Hiding tools in Pi: off. Turn it on with script/setup --hide-tools on.","file":"lib/messages.mjs"}
+{"key":"setup.finder.is-on","kind":"check","text":"Hiding tools in Pi: on. Catalog: /example/catalog.json. Search: with a classifier.","file":"lib/messages.mjs"}
+{"key":"setup.finder.unasked","kind":"setup","text":"Toolshed can hide your tools in Pi and find them on request. Run script/setup in a terminal to see what that saves, or turn it on with script/setup --hide-tools on.","file":"lib/messages.mjs"}
+{"key":"setup.finder.broken","kind":"error","text":"Hiding is on, but Pi does not load this package and codemode is off. Run script/setup --hide-tools on to repair it.","file":"lib/messages.mjs"}
+{"key":"setup.finder.no-pi","kind":"error","text":"Pi was not found. Install it, then run script/setup again.","file":"lib/messages.mjs"}
+{"key":"setup.finder.pi-failed","kind":"error","text":"Pi could not change its packages. disk full","file":"lib/messages.mjs"}
+{"key":"setup.finder.file","kind":"error","text":"/example/settings.json cannot be read as settings. Correct it, then run setup again.","file":"lib/messages.mjs"}
+{"key":"setup.finder.flag","kind":"error","text":"--hide-tools takes on or off, and no other option","file":"lib/messages.mjs"}
+{"key":"setup.search.flags","kind":"error","text":"setup: Supply an absolute --classifier-relay FILE and a nonblank --classifier-model NAME together. Omit them when uninstalling.","file":"lib/messages.mjs"}
+{"key":"setup.search.relay-unavailable","kind":"error","text":"setup: Could not use the classifier relay descriptor or its owner-only credential file.","file":"lib/messages.mjs"}
+{"key":"setup.search.relay-socket-unavailable","kind":"error","text":"setup: Could not use the classifier relay Unix socket.","file":"lib/messages.mjs"}
+{"key":"setup.search.missing","kind":"error","text":"setup: Classifier search settings are missing. Run setup without --check.","file":"lib/messages.mjs"}
+{"key":"setup.search.receipt-exists","kind":"error","text":"setup: A classifier setup receipt already exists. See docs/settings.md for the receipt path and recovery steps.","file":"lib/messages.mjs"}
+{"key":"setup.search.configured","kind":"setup","text":"Installed: /example/setup-home/.local/bin/toolshed\nClassifier relay configured.\nSetup found no folder of Pi or Claude Code, so it added no skill. Start Pi or Claude Code once, then run script/setup again.","file":"lib/messages.mjs"}
+{"key":"setup.search.exists","kind":"error","text":"setup: Toolshed search settings already exist. Left unchanged. To use the relay, add a classifier with relayFile and model to that file.","file":"lib/messages.mjs"}
