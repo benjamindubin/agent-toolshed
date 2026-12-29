@@ -16,7 +16,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { root, sandbox, writeConfig, writeJson } from "../helpers/cli.mjs";
-import { tempDir } from "../helpers/temp.mjs";
+import { socketDir } from "../helpers/temp.mjs";
 
 test("setup help shows usage, rejects other flags, and leaves home unchanged", async (test) => {
   const box = await sandbox(test);
@@ -151,8 +151,8 @@ test("setup enrolls and checks a tokenless unix socket relay descriptor", async 
   const setup = join(root, "script/setup");
   const relay = join(box.dir, "relay.json");
   const settings = join(box.env.XDG_CONFIG_HOME, "toolshed", "settings.json");
-  const socketDir = await tempDir(t);
-  const socketPath = join(socketDir, "s");
+  const folder = await socketDir(t);
+  const socketPath = join(folder, "s");
   const server = createServer();
   t.after(async () => {
     if (!server.listening) return;

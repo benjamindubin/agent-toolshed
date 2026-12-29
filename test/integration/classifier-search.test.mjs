@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { root, sandbox, writeConfig, writeJson } from "../helpers/cli.mjs";
-import { tempDir } from "../helpers/temp.mjs";
+import { socketDir } from "../helpers/temp.mjs";
 
 const program = join(root, "bin/toolshed");
 
@@ -164,8 +164,8 @@ async function endpoint(t, mode, transport = "tcp") {
     });
   });
   if (transport === "unix") {
-    const socketDir = await tempDir(t);
-    const socketPath = join(socketDir, "s");
+    const folder = await socketDir(t);
+    const socketPath = join(folder, "s");
     t.after(async () => {
       if (!server.listening) return;
       await new Promise((resolve, reject) =>
@@ -483,7 +483,7 @@ test("unix socket relay rejects invalid, mixed, or non-socket targets and accept
   assert.equal(server.calls.length, 0);
 
   await chmod(server.socketPath, 0o644);
-  const linkSocket = join(box.dir, "socket-link");
+  const linkSocket = join(await socketDir(t), "link");
   await symlink(server.socketPath, linkSocket);
   await writeFile(descriptor, JSON.stringify({ socketPath: linkSocket }), {
     mode: 0o600,
