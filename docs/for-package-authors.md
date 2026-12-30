@@ -36,7 +36,7 @@ The file has the `toolshed.declarations.v1` format, with the fields of the [refe
 }
 ```
 
-The person's catalog wins. When it has an entry for the same command, only that entry shows. Begin the `call` of a `cli` entry with your program's own name, because [that word names the command](reference.md#package-entries). Give every entry an `id` of its own that starts with your program's name, as `sprinkler-run` does. It then meets no entry of another package.
+The person's catalog wins. When it has an entry for the same command, only that entry shows. Begin the `call` of a `cli` entry with your program's own name, because [that word names the command](reference.md#package-entries). Give every entry an `id` of its own that starts with your program's name, as `sprinkler-run` does. That makes it unlikely to meet the ID of another package.
 
 Toolshed reads the file as data and runs nothing in it. A file that is not valid is left out whole, with a notice that names it. An unknown field makes it invalid. A restricted run of an agent sees an entry only when its `sandbox_reach` allows that.
 
