@@ -56,6 +56,12 @@
       "use": "Scans code and tests for unsafe patterns"
     },
     {
+      "name": "curl",
+      "min": "7.0",
+      "origin": "third-party",
+      "use": "Downloads Semgrep's rule packs (script/scan-code)"
+    },
+    {
       "name": "osv-scanner",
       "min": "2.7.0",
       "origin": "third-party",

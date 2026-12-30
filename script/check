@@ -17,31 +17,13 @@ node_modules/.bin/biome ci --error-on-warnings .
 node_modules/.bin/tsc --project tsconfig.json
 if available shfmt; then
   shfmt -d -i 2 script/check script/setup
-  shfmt -d -i 2 -ci script/test script/test-workers
+  shfmt -d -i 2 -ci script/scan-code script/test script/test-workers
 fi
-if available shellcheck; then shellcheck script/check script/setup script/test script/test-workers; fi
+if available shellcheck; then shellcheck script/check script/scan-code script/setup script/test script/test-workers; fi
 if available gitleaks; then
   gitleaks dir --config .github/gitleaks.toml --no-banner --redact .
 fi
-if available semgrep; then
-  scratch=$(mktemp -d "${TMPDIR:-/tmp}/toolshed-semgrep.XXXXXXXX")
-  log="$scratch/scan.log"
-  trap 'rm -rf "$scratch"' EXIT
-  trap 'exit 1' HUP INT TERM
-  if TMPDIR="$scratch" semgrep scan --metrics=off --quiet --error --config p/default --config p/secrets --config p/command-injection . >"$log" 2>&1; then
-    printf '%s\n' 'Semgrep: PASS'
-  else
-    status=$?
-    if [ "$status" -ne 1 ] && grep -Eiq 'Failed to download configuration|Failed to download config|Could not download.*semgrep.dev' "$log"; then
-      skip semgrep "could not download the standard rule packs"
-    else
-      cat "$log" >&2
-      exit "$status"
-    fi
-  fi
-  rm -rf "$scratch"
-  trap - EXIT HUP INT TERM
-fi
+script/scan-code
 if available osv-scanner; then osv-scanner scan source --lockfile=package-lock.json; fi
 # The pool schedules docs.test.mjs as its own unit job. Standalone checks still run it.
 if [ "${1:-}" != --static ]; then
