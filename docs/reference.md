@@ -131,7 +131,7 @@ An identical source record under the same identity is accepted once. That includ
 
 An installed package can add its own tools to the search. It puts one file, `PACKAGE.json`, in the `toolshed/entries` folder of the XDG data home: `$XDG_DATA_HOME` when that is an absolute path, otherwise `~/.local/share`. The file has the [neutral declarations](#neutral-declarations) format. [The author guide](for-package-authors.md#offer-your-command-to-find) has the contract for packages.
 
-`find`, `show`, `sources`, and the Pi tool `find_tool` read these files beside your catalog, and also without one. Each file is a source with the ID `package:PACKAGE`, the adapter `declarations`, and the file's full path. Keep IDs that begin with `package:` out of your own config. `build` and `check` read only the files that you give them.
+`find`, `show`, `sources`, and the Pi tool `find_tool` read these files beside your catalog, and also without one. Each file is a source with the ID `package:PACKAGE`, the adapter `declarations`, and the file's full path. `build` and `check` read only the files that you give them.
 
 A call that names its catalog with `--catalog` searches that file alone. A script gets the same answer whatever is installed. The [setting](settings.md#search-settings) `packageEntries` turns the files off for every other call.
 

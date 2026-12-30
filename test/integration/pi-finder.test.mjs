@@ -469,3 +469,27 @@ test("the catalog's entry wins in the finder too, and packageEntries turns the e
   assert.match(await pi.ask("water the plants"), /^No tool fits\./);
   assert.doesNotMatch(await pi.ask("sprinkler"), /full tank/);
 });
+
+test("the details of an entry escape its control characters and keep its lines", async (t) => {
+  const pi = await load(t, {});
+  install(
+    pi.dir,
+    "sprinkler",
+    offered({
+      ...sprinkler,
+      call: "sprinkler run \u001b[2JBED",
+      interface: "Shell: sprinkler run BED",
+      requirements: ["A full \u001b[31mtank"],
+      sideEffects: ["Opens the \u009bwater"],
+    }),
+  );
+  assert.equal(
+    await pi.ask("sprinkler"),
+    [
+      "sprinkler: sprinkler run \\u001b[2JBED",
+      "Shell: sprinkler run BED",
+      "Requires: A full \\u001b[31mtank",
+      "Changes: Opens the \\u009bwater",
+    ].join("\n"),
+  );
+});

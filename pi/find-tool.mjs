@@ -117,6 +117,9 @@ const catalogPath = () => {
   const { catalog } = readObject(searchSettingsPath());
   return typeof catalog === "string" ? catalog : null;
 };
+/** An entry's text with its control characters escaped and its line breaks kept. @param {string} text */
+const shown = (text) => text.split("\n").map(safeText).join("\n");
+
 /** The entries that `find` searches, and what it says about package files it cannot use.
  * @returns {{list: any[], notices: string}} */
 function entries() {
@@ -336,15 +339,21 @@ export default function findTool(pi) {
               : []),
             ...(entry
               ? [
-                  `${entry.id}: ${[...new Set([entry.call, entry.interface].map((text) => text?.trim()))].filter(Boolean).join("\n") || entry.name}`,
+                  shown(
+                    `${entry.id}: ${[...new Set([entry.call, entry.interface].map((text) => text?.trim()))].filter(Boolean).join("\n") || entry.name}`,
+                  ),
                   // The tool of this name is above.
                   ...callsFor(
                     [entry],
                     known.filter((tool) => tool !== exact),
                     asked,
                   ).lines.map((line) => `  ${line}`),
-                  ...(entry.requirements ?? []).map(messages.finderRequires),
-                  ...(entry.sideEffects ?? []).map(messages.finderChanges),
+                  ...(entry.requirements ?? [])
+                    .map(messages.finderRequires)
+                    .map(shown),
+                  ...(entry.sideEffects ?? [])
+                    .map(messages.finderChanges)
+                    .map(shown),
                 ]
               : []),
             ...(notices ? [notices] : []),

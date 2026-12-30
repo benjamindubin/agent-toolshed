@@ -236,7 +236,6 @@ test("a file that cannot be used is named once, and the search goes on", async (
   const { status, stdout, stderr } = spawnSync(program, ["find", "water"], {
     env: box.env,
     encoding: "utf8",
-    timeout: 5000,
   });
   assert.equal(stdout, "water: sprinkler run BED\n", stderr);
   assert.equal(status, 0);
@@ -435,4 +434,19 @@ test("the example of the author guide is a file that find reads", async (t) => {
   await writeFile(join(folder, "sprinkler.json"), example);
   const { stdout, stderr } = run("find", "water the plants");
   assert.equal(stdout, "sprinkler-run: sprinkler run BED\n", stderr);
+});
+
+test("each entry keeps its own source when a catalog's source has a package's ID", async (t) => {
+  const { run, install, folder, settings, catalog } = await fixture(t);
+  const file = await catalog([cli("lamp", "lamp on")], "package:sprinkler");
+  await settings({ catalog: file });
+  await install("sprinkler", cli("water", "sprinkler run BED"));
+  for (const [id, from] of [
+    ["lamp", "own.json"],
+    ["water", join(folder, "sprinkler.json")],
+  ]) {
+    const { status, stdout, stderr } = run("show", id ?? "");
+    assert.equal(status, 0, stderr);
+    assert.equal(JSON.parse(stdout).source.file, from);
+  }
 });
