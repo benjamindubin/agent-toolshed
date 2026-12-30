@@ -82,7 +82,7 @@ If your program prints something, add it as `output`. The cases search it for th
 
 The two `cancel-during-answer` cases send another request through the same client while the first one is open. When it has ended, the client has also handled the first half of the first answer. After the cancel, every cancel case sends one more request. A client that takes one request at a time cannot pass the first two, and a client with one connection for its whole life cannot pass any cancel case. Name these in `cannot`.
 
-The cancel must close the connection of its request before the client reports the cancel. The server never sends the rest of the answer. A client that ignores the cancel keeps its case running until the time limit of your test runner ends it, so run the cases with one, such as `node --test --test-timeout=60000`.
+The cancel must close the connection of its request before the client reports the cancel. The test looks after a request of its own and before the client asks again. The server never sends the rest of the answer. A client that ignores the cancel keeps its case running until the time limit of your test runner ends it, so run the cases with one, such as `node --test --test-timeout=60000`.
 
 Take the kind from what your client reports. If your client cannot tell two kinds apart, correct the client, not the adapter.
 

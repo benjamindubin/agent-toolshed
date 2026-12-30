@@ -1,6 +1,6 @@
 // A stand-in for the classifier service. It records every request and answers as a case tells it.
 import { mkdtempSync, realpathSync, renameSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request as sendRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +15,9 @@ import { join } from "node:path";
  *   text: string, json: any, isClosed: () => boolean, release: () => void }} ReceivedRequest
  * @typedef {Awaited<ReturnType<typeof startServer>>} Server
  */
+
+/** The path of the test's own requests, which are not recorded. */
+const OWN_PATH = "/own-request-of-the-test";
 
 // A Unix socket path has room for about 100 bytes, so a long temporary folder gives way to /tmp.
 function makeSocketFolder() {
@@ -77,6 +80,10 @@ export async function startServer({ reply = {}, values, overSocket = false }) {
   const socketPath = folder ? join(folder, "s") : undefined;
 
   const server = createServer(async (req, res) => {
+    if (req.url === OWN_PATH) {
+      res.writeHead(204, { Connection: "close" }).end();
+      return;
+    }
     /** @type {Buffer[]} */
     const chunks = [];
     try {
@@ -163,6 +170,17 @@ export async function startServer({ reply = {}, values, overSocket = false }) {
     address: socketPath
       ? undefined
       : `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (server.address()).port}`,
+    /** Sends a request that does not come from the client, and resolves when it has been answered. */
+    passOwnRequest: () =>
+      new Promise((resolve, reject) => {
+        const { port } = /** @type {import("node:net").AddressInfo} */ (socketPath ? { port: 0 } : server.address());
+        const to = socketPath ? { socketPath } : { host: "127.0.0.1", port };
+        sendRequest({ ...to, path: OWN_PATH, agent: false }, (res) => {
+          res.resume().once("end", () => resolve(undefined));
+        })
+          .once("error", reject)
+          .end();
+      }),
     /** Resolves with the next request, once the server has begun to answer it or holds the answer back. */
     nextRequest: () => /** @type {Promise<ReceivedRequest>} */ (new Promise((resolve) => waiting.push(resolve))),
     /**

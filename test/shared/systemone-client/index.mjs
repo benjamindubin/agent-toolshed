@@ -192,9 +192,12 @@ async function runCase(adapter, tc, atEnd) {
     // The rest of the answer stays held back. So a client that ignores the cancel never gets past this line, and the test
     // runner's own time limit ends the case.
     checkOutcome(await pending, tc, result);
-    // The client still works, and it has closed the connection before it said that it was cancelled.
-    await passSecondRequest();
+    // The client has said that it was cancelled, so its connection must have ended. A request of the test's own gives the
+    // server time to hear of that. The client takes no part in it, so it cannot use its next request to catch up.
+    await server.passOwnRequest();
     assert.ok(request.isClosed(), "the client must close the connection of a cancelled request");
+    // The client still works.
+    await passSecondRequest();
   } else {
     checkOutcome(await ask(), tc, result);
   }
@@ -226,7 +229,8 @@ export function testSystemOneClient(adapter) {
       const cleanups = [];
       // The runner calls this also when it ends a case that hangs.
       t.after(async () => {
-        for (const cleanup of cleanups.reverse()) await cleanup();
+        // All start at once: a client may wait for an answer that only the end of the server cuts off.
+        await Promise.all(cleanups.reverse().map(async (cleanup) => cleanup()));
       });
       await runCase(adapter, tc, (cleanup) => cleanups.push(cleanup));
     });
