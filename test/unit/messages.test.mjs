@@ -1094,6 +1094,7 @@ async function buildRows(t) {
 
   for (const [key, kind, text] of /** @type {const} */ ([
     ["cli.find.too-slow", "warning", messages.classifierTooSlow(3)],
+    ["cli.find.redirect", "warning", messages.classifierRedirected],
     ["cli.find.wait", "error", messages.findWaitInvalid],
     ["cli.show.catalog", "error", messages.catalogRequired],
     ["cli.find.held", "info", messages.heldOperations(["read", "search"])],

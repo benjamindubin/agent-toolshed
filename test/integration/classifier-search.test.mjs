@@ -264,6 +264,15 @@ test("the classifier reads aliases, and same-ID tools from other sources both st
   assert.ok(options.includes("Live output; streaming transcript"));
 });
 
+/** What find says after each way the endpoint of these tests fails. @param {string} failure */
+function saidAfter(failure) {
+  if (failure === "busy")
+    return "The classifier refused the request (HTTP 503). Used keyword search.";
+  if (failure === "redirect")
+    return "The classifier sent a redirect, which is not followed. Used keyword search.";
+  return "Classifier search unavailable. Used keyword search.";
+}
+
 for (const failure of /** @type {const} */ ([
   "busy",
   "invalid",
@@ -289,7 +298,7 @@ for (const failure of /** @type {const} */ ([
     assert.deepEqual(await box.invoke([...selection, "Archive output"]), {
       status: 0,
       stdout: offline.stdout,
-      stderr: "toolshed: Classifier search unavailable. Used keyword search.\n",
+      stderr: `toolshed: ${saidAfter(failure)}\n`,
     });
     assert.equal(server.calls.length, 1);
   });
@@ -304,7 +313,7 @@ test("a failed request with no keyword match shows nothing and still says why", 
   assert.deepEqual(await box.invoke([...selection, "cerulean lighthouse"]), {
     status: 1,
     stdout: "",
-    stderr: "toolshed: Classifier search unavailable. Used keyword search.\n",
+    stderr: `toolshed: ${saidAfter("busy")}\n`,
   });
   assert.equal(server.calls.length, 1);
 });
@@ -443,10 +452,7 @@ for (const failure of /** @type {const} */ ([
     });
     const result = await box.invoke([...selection, "Archive output"]);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(
-      result.stderr,
-      "toolshed: Classifier search unavailable. Used keyword search.\n",
-    );
+    assert.equal(result.stderr, `toolshed: ${saidAfter(failure)}\n`);
     assert.equal(server.calls.length, 1);
   });
 }

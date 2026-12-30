@@ -104,6 +104,7 @@
 {"key":"finder.failed","kind":"error","text":"Toolshed gave no answer: exit 2","file":"lib/messages.mjs"}
 {"key":"finder.aside","kind":"warning","text":"Toolshed cannot search, so every tool stays in view. Invalid catalog.","file":"lib/messages.mjs"}
 {"key":"cli.find.too-slow","kind":"warning","text":"The classifier did not answer within 3 seconds. Used keyword search. Change the time with --wait, or leave --wait out to wait for the answer.","file":"lib/messages.mjs"}
+{"key":"cli.find.redirect","kind":"warning","text":"The classifier sent a redirect, which is not followed. Used keyword search.","file":"lib/messages.mjs"}
 {"key":"cli.find.wait","kind":"error","text":"--wait must be a number of seconds above 0","file":"lib/messages.mjs"}
 {"key":"cli.show.catalog","kind":"error","text":"--catalog FILE is required, or a catalog in the settings file","file":"lib/messages.mjs"}
 {"key":"cli.find.held","kind":"info","text":"this run may use: read, search","file":"lib/messages.mjs"}
