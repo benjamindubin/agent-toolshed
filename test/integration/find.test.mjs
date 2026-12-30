@@ -214,11 +214,25 @@ test("without an answer from the classifier, find ranks by keywords and says so"
   const refused = await fixture(t, {}, { status: 503 });
   const answer = await refused.find("compare two pictures");
   assert.match(answer.stdout, /^compare: /);
-  assert.match(answer.stderr, /Used keyword search/);
+  assert.equal(
+    answer.stderr,
+    "toolshed: The classifier refused the request (HTTP 503). Used keyword search.\n",
+  );
   assert.doesNotMatch(answer.stderr, /private server detail/);
   const none = await fixture(t, {}, { classifier: false });
   assert.match((await none.find("shrink a photo")).stdout, /^resize: /);
   assert.equal(none.calls.length, 0);
+});
+
+test("find says that the classifier sent a redirect", async (t) => {
+  const { find, calls } = await fixture(t, {}, { status: 302 });
+  const answer = await find("compare two pictures");
+  assert.match(answer.stdout, /^compare: /);
+  assert.equal(
+    answer.stderr,
+    "toolshed: The classifier sent a redirect, which is not followed. Used keyword search.\n",
+  );
+  assert.equal(calls.length, 1);
 });
 
 test("without a classifier, find takes a wait of any length", async (t) => {

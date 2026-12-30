@@ -9,5 +9,6 @@
     "noUncheckedIndexedAccess": true,
     "noEmit": true
   },
-  "include": ["lib/**/*.mjs", "pi/**/*.mjs", "test/**/*.mjs"]
+  "include": ["lib/**/*.mjs", "pi/**/*.mjs", "test/**/*.mjs"],
+  "exclude": ["test/shared"]
 }

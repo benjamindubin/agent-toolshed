@@ -11,5 +11,12 @@
   },
   "formatter": { "indentStyle": "space" },
   "linter": { "enabled": true },
-  "assist": { "enabled": true }
+  "assist": { "enabled": true },
+  "overrides": [
+    {
+      "includes": ["test/shared/**"],
+      "formatter": { "enabled": false },
+      "assist": { "enabled": false }
+    }
+  ]
 }

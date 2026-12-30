@@ -612,7 +612,7 @@ test("both questions end with the same deadline", async (t) => {
         signal,
       },
     ),
-    { refused: 422 },
+    { refused: 422, kind: "status" },
   );
   assert.deepEqual(signals, [signal, signal]);
   assert.ok(signals.every((one) => one === signal));

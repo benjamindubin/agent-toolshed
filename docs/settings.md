@@ -66,7 +66,7 @@ The [reference](reference.md) defines the build config and command arguments. Ca
 | `catalog`                | Optional absolute path to the catalog that `find`, `show`, and `sources` read. Overridden by `--catalog`.                                                        |
 | `packageEntries`         | Optional `true` or `false`. With `false`, the [package entries](reference.md#package-entries) are not read. Defaults to `true`. `--catalog` leaves them out too. |
 | `classifier.relayFile`   | Absolute path to an existing relay descriptor. Use this instead of `url`, `auth`, and `headers`.                                                                 |
-| `classifier.url`         | Full System One endpoint URL, including its request path. Use HTTPS or loopback HTTP.                                                                            |
+| `classifier.url`         | System One endpoint URL. Use HTTPS or loopback HTTP. Without a path, or with one that ends in `/v1/systemone`, requests go to `/v1/systemone`. Any other path is used as it is.                                                                            |
 | `classifier.model`       | Model name served by the endpoint.                                                                                                                               |
 | `classifier.auth.env`    | Environment variable that holds the credential. Omit `auth` when the endpoint needs no credential.                                                               |
 | `classifier.auth.header` | Header that carries the credential. Defaults to `Authorization`.                                                                                                 |
@@ -93,13 +93,13 @@ A low `findMinScore` is deliberate. The scores of all tools in a request share a
 
 `check --questions` judges what these settings let `find` show, so a smaller `resultLimit` or a higher lowest score makes the check stricter.
 
-A relay descriptor uses one of two forms. An HTTP relay descriptor contains a base `url`, an absolute `tokenFile` path, an optional `tokenHeader` (default `x-broker-token`), and optional routing `headers`. A local Unix socket relay descriptor contains an absolute `socketPath` and optional routing `headers`, and rejects `url`, `tokenFile`, `tokenHeader`, and `encryptedNetwork`. Toolshed sends its requests to `/v1/systemone`: below the base `url`, which may already end in `/v1`, or through the socket.
+A relay descriptor uses one of two forms. An HTTP relay descriptor contains a base `url`, an absolute `tokenFile` path, an optional `tokenHeader` (default `x-broker-token`), and optional routing `headers`. A local Unix socket relay descriptor contains an absolute `socketPath` and optional routing `headers`, and rejects `url`, `tokenFile`, `tokenHeader`, and `encryptedNetwork`. Toolshed sends its requests to `/v1/systemone`: below the base `url`, which may already end in `/v1` or `/v1/systemone`, or through the socket.
 
 Toolshed requires owner-only regular files, never symlinks, for the descriptor and `tokenFile`. For a Unix socket relay, Toolshed connects directly to `socketPath` without reading socket file metadata first, and `script/setup` checks the socket by connecting to it. Toolshed reads the descriptor for each request without caching credentials. For HTTP relays, use HTTPS or loopback HTTP, and set `encryptedNetwork: true` only for an HTTP relay reached over an encrypted network you already trust.
 
 `find` sends the job to this endpoint, and `check --questions` sends each task question. With it go the name and aliases of every tool in scope, or the name and the start of the description of a tool without aliases. To keep all descriptions back, set `sendDescriptions` to `false`. Configure an endpoint you trust with those inputs. An unreadable explicit file or invalid settings exits with status 2.
 
-When the credential or relay is unavailable, a request fails, or there are more than 254 tools to ask about, `find` ranks by keywords and says so on standard error, and `check --questions` exits with status 2. If the endpoint refused a `find` request, the message names the HTTP status. Toolshed does not follow redirects. It repeats a request only when the endpoint refuses descriptions with status 413 or 422, once and without them.
+When the credential or relay is unavailable, a request fails, or there are more than 254 tools to ask about, `find` ranks by keywords and says so on standard error, and `check --questions` exits with status 2. If the endpoint answered a `find` request with an HTTP status other than success, the message names it. Toolshed does not follow redirects, and `find` says when it got one. It repeats a request only when the endpoint refuses descriptions with status 413 or 422, once and without them.
 
 ## Run grants
 
