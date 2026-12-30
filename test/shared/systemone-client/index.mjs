@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 import { startServer } from "./server.mjs";
 
@@ -15,8 +14,6 @@ const SECOND_TOKEN = "second-token-b83d26f0";
 const DEFAULT_TOKEN = { header: "Authorization", prefix: "Bearer " };
 const SOCKET_TOKEN = { header: "X-Classifier-Token", prefix: "" };
 const ERROR_KINDS = ["answer", "cancelled", "redirect", "status", "unavailable"];
-// How long the test waits for a cancelled request to close. Only a client that ignores the cancel uses it up.
-const CLOSE_WAIT_MS = 10_000;
 
 /** The names an adapter may use in `cannot` for several cases at once. */
 const GROUPS = {
@@ -74,7 +71,9 @@ function checkServerText(shown, serverText, status) {
 function checkOutcome(outcome, tc, result) {
   checkNoToken(outcome);
   assert.ok(("result" in outcome) !== ("error" in outcome), "ask must give back either a result or an error");
-  if (tc.expect.result) {
+  const allowed = tc.expect.anyOf ?? [tc.expect];
+  const expected = allowed.find((one) => "error" in one === "error" in outcome) ?? allowed[0];
+  if (expected.result) {
     assert.equal(outcome.error, undefined, "the client must give a result");
     for (const [key, value] of Object.entries(result)) assert.deepEqual({ ...outcome.result }[key], value, key);
     return;
@@ -82,10 +81,10 @@ function checkOutcome(outcome, tc, result) {
   assert.equal(outcome.result, undefined, "the client must give an error and no result");
   const { kind, status, text } = outcome.error;
   assert.ok(ERROR_KINDS.includes(kind), `error.kind is ${inspect(kind)}, expected one of ${ERROR_KINDS.join(", ")}`);
-  assert.equal(kind, tc.expect.error, `error.kind, with the text: ${text}`);
+  assert.equal(kind, expected.error, `error.kind, with the text: ${text}`);
   assert.ok(typeof text === "string" && text.trim(), "the error needs a text");
-  if (tc.expect.status) {
-    assert.equal(status, tc.expect.status, "error.status");
+  if (expected.status) {
+    assert.equal(status, expected.status, "error.status");
     if (tc.reply.text) checkServerText(`${text}\n${outcome.output ?? ""}`, tc.reply.text, status);
   }
 }
@@ -122,19 +121,27 @@ async function runCase(adapter, tc, atEnd) {
 
   if (tc.cancel) {
     const arrived = server.nextRequest();
-    const pending = ask();
+    let settled = false;
+    const pending = ask().finally(() => {
+      settled = true;
+    });
     const request = await Promise.race([arrived, pending]);
     assert.ok(request.closed, "the client gave up before it was cancelled");
+    // Once a whole second request has ended, the client has handled everything that reached it before that request.
+    const passSecondRequest = async () => {
+      const secondArrived = server.nextRequest();
+      const secondPending = client.ask({ state, question, signal: new AbortController().signal });
+      (await Promise.race([secondArrived, secondPending])).release?.();
+      await secondPending;
+    };
+    // The client must have begun to read the first half. That the server has sent it does not show this.
+    if (tc.reply.hold === "half") await passSecondRequest();
     control.abort();
-    const wait = new AbortController();
-    const closed = await Promise.race([
-      request.closed.then(() => true),
-      delay(CLOSE_WAIT_MS, false, { signal: wait.signal }).catch(() => false),
-    ]);
-    wait.abort();
-    request.release();
+    await passSecondRequest();
+    // A client that ignored the cancel still waits. It now gets the whole answer and gives a result, which is wrong.
+    if (!settled) request.release();
     checkOutcome(await pending, tc, result);
-    assert.ok(closed, "the connection stayed open after the cancel");
+    await request.closed;
   } else {
     checkOutcome(await ask(), tc, result);
   }

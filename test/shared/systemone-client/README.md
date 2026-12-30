@@ -17,6 +17,8 @@ script/copy-client-cases --check ../first-checkout ../second-checkout
 
 The first command replaces `test/shared/systemone-client` in each target. The second changes nothing. It names each copy that differs or is missing, and exits with 1 if there is one.
 
+The script changes nothing outside a target. If `test`, `test/shared` or the copy itself is a symbolic link there, the script replaces the link with a real folder and leaves alone what it points to. `--check` reports such a copy as different.
+
 ## Write the adapter
 
 An adapter turns your client into the form that the cases use. Put it in a test file of your repository, outside this folder:
@@ -33,8 +35,8 @@ testSystemOneClient({
     return {
       async ask({ state, question, signal }) {
         try {
-          const probability = await ask(settings, state, question, signal);
-          return { result: { probability } };
+          const answer = await ask(settings, state, question, signal);
+          return { result: question.type === "choice" ? { probabilities: answer } : { probability: answer } };
         } catch (error) {
           return { error: { kind: error.kind, status: error.status, text: error.message } };
         }
@@ -44,6 +46,8 @@ testSystemOneClient({
 });
 ```
 
+In this example, `ask` of your client gives a number for a yes-or-no question. For a choice, it gives an object with one number for each option.
+
 ### What `connect` receives
 
 | Field | Meaning |
@@ -52,7 +56,7 @@ testSystemOneClient({
 | `socketPath` | The Unix socket. Present only for a socket case. |
 | `model` | The model name to send. |
 | `token` | `file`, `value`, `header` and `prefix`. The file has mode `0600`. |
-| `folder` | An empty folder for settings files. It is deleted after the case. |
+| `folder` | A folder for settings files. It already holds the token file. It is deleted after the case. |
 
 `connect` returns an object with `ask`, and with `close` if your client has something to close. Build your client once, in `connect`, if your program keeps it for several requests. Only then can the cases see whether it keeps an old token.
 
@@ -76,6 +80,10 @@ If your program prints something, add it as `output`. The cases search it for th
 | `unavailable` | Nobody answered, or the connection ended too early. |
 | `cancelled` | The signal ended the request. |
 
+The cancel cases send other requests through the same client while the first one is open. When such a request has ended, the client has also handled what came before it: the first half of the answer, or the cancel. A client that takes only one request at a time cannot pass the two `cancel-during-answer` cases, so name them in `cannot`.
+
+After the cancel, the client must close its connection. The cases set no time limit for this. A client that never closes it keeps its test file running.
+
 Take the kind from what your client reports. If your client cannot tell two kinds apart, correct the client, not the adapter.
 
 ### Name what your client cannot do
@@ -95,9 +103,9 @@ Take the kind from what your client reports. If your client cannot tell two kind
 | `token` | Another `header` and `prefix`. |
 | `changeToken` | Change the token file and ask a second time. |
 | `leave` | The server is `gone` or its socket is `missing` before the request. |
-| `cancel` | Cancel once the server has the request. |
+| `cancel` | Cancel once the server has the request. With `hold` set to `half`, cancel once the client has begun to read the answer. |
 | `reply` | How the server answers, see below. |
-| `expect` | `result: true`, or the `error` kind and its `status`. |
+| `expect` | `result: true`, or the `error` kind and its `status`. If the client may do one of several things, `anyOf` lists them in this same form. |
 
 ### Replies
 

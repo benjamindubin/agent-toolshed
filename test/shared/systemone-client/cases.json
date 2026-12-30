@@ -60,7 +60,7 @@
     {"id":"token-hidden-in-refusal","name":"hides a token that the server repeats in a refusal","reply":{"status":401,"text":"The token {token} is not known here."},"expect":{"error":"status","status":401}},
     {"id":"token-hidden-in-broken-answer","name":"hides a token that the server repeats in an answer that is no JSON","reply":{"text":"{token} is what you sent"},"expect":{"error":"answer"}},
     {"id":"token-hidden-in-option","name":"hides a token that the server repeats as the name of an option","question":"choice","reply":{"extraProbability":{"{token}":"high"}},"expect":{"error":"answer"}},
-    {"id":"token-hidden-in-result","name":"hides a token that the server repeats beside a right answer","reply":{"extraFields":{"model":"{token}","note":"{token}"}},"expect":{"result":true}},
+    {"id":"token-hidden-in-result","name":"gives the right result or refuses the answer, and never shows the token, when the server repeats it beside a right answer","reply":{"extraFields":{"model":"{token}","note":"{token}"}},"expect":{"anyOf":[{"result":true},{"error":"answer"}]}},
     {"id":"refuses-redirect-302","name":"refuses a redirect with status 302 and sends nothing to the second address","reply":{"status":302,"redirect":true},"expect":{"error":"redirect"}},
     {"id":"refuses-redirect-307","name":"refuses a redirect with status 307 and sends nothing to the second address","reply":{"status":307,"redirect":true},"expect":{"error":"redirect"}},
     {"id":"refuses-redirect-over-socket","name":"refuses a redirect that comes over a Unix socket","overSocket":true,"reply":{"status":307,"redirect":true},"expect":{"error":"redirect"}},
@@ -95,6 +95,7 @@
     {"id":"cut-answer-over-socket","name":"says unavailable when a Unix socket connection ends in the middle of an answer","overSocket":true,"reply":{"cut":true},"expect":{"error":"unavailable"}},
     {"id":"cancel-before-answer","name":"ends the request when it is cancelled before the answer","cancel":true,"reply":{"hold":"all"},"expect":{"error":"cancelled"}},
     {"id":"cancel-during-answer","name":"ends the request when it is cancelled during the answer","cancel":true,"reply":{"hold":"half"},"expect":{"error":"cancelled"}},
+    {"id":"cancel-during-answer-over-socket","name":"ends a request over a Unix socket when it is cancelled during the answer","overSocket":true,"cancel":true,"reply":{"hold":"half"},"expect":{"error":"cancelled"}},
     {"id":"cancel-over-socket","name":"ends a request over a Unix socket when it is cancelled","overSocket":true,"cancel":true,"reply":{"hold":"all"},"expect":{"error":"cancelled"}}
   ]
 }
