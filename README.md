@@ -43,6 +43,8 @@ The agent looks for the command-line programs that your instructions name, tries
 
 From then on your agents find these programs by what they do, and you can take them out of your instructions.
 
+A package that you install can bring its own entry. Toolshed [finds it beside your catalog](docs/reference.md#package-entries), and also when you have none.
+
 Now ask for something that one of your programs does, without naming it. If you said yes to hiding, you see the agent call `find_tool` in Pi and then use the program. Otherwise it searches in the shell, if you let the skill add the paragraph that tells it to:
 
 ```console

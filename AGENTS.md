@@ -8,7 +8,7 @@
 
 ## Product boundary
 
-Treat inputs as data. Read only the explicit config, source files, and catalog paths named on the command line or by the `catalog` setting, the tools passed to `find` with `--tools` as a file or on standard input, plus the run grants receipt passed with `--grants` or located at `$PI_DELEGATED_RUN_FOLDER/grants.json` on `find` and `show` to filter catalog results to what the run received (never as a source of grant definitions or permissions).
+Treat inputs as data. Read only the explicit config, source files, and catalog paths named on the command line or by the `catalog` setting, the `*.json` files of the package entries folder (only when `packageEntries` is on and the call has no `--catalog`), the tools passed to `find` with `--tools` as a file or on standard input, plus the run grants receipt passed with `--grants` or located at `$PI_DELEGATED_RUN_FOLDER/grants.json` on `find` and `show` to filter catalog results to what the run received (never as a source of grant definitions or permissions).
 
 `find` and `check --questions` also read the search settings file and the credential source it names. Without `--catalog`, `find`, `show`, and `sources` read the catalog's path from that file. An explicit relay setting points to an existing descriptor and credential file. Never copy a credential into settings or diagnostics. Keep declarations, observations, and server hints separate. Only configured `find` or `check --questions` may contact its classifier. Add no executor, permission check, other ambient discovery, or live integration. Read [the formats](docs/reference.md) before changing normalization, identity, or evidence.
 
@@ -26,10 +26,10 @@ Toolshed has checked JavaScript and POSIX shell. The unit and integration tests 
 
 ## Layout
 
-| Entry or check                 | Reason                                                                                                                                                                       |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Terminal cards and colors      | The CLI emits plain text and machine data. It does not draw cards or change a terminal theme.                                                                                |
-| `bin/toolshed` type checking   | The extensionless Node entry point only passes arguments to checked JavaScript in `lib/cli.mjs`.                                                                             |
-| `pi/`                          | The Pi extension with `find_tool`. It reads only its settings and the catalog they name, and starts only this checkout's `toolshed`. Setup alone loads `pi/count-tools.mjs`. |
-| `skills/`                      | The `toolshed-authoring` skill, linked into Pi and Claude Code by `lib/setup-skills.mjs`. It names no person, computer or skill of someone else.                             |
-| `package-lock.json` formatting | npm owns the lockfile's formatting. Security checks still read the file.                                                                                                     |
+| Entry or check                 | Reason                                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Terminal cards and colors      | The CLI emits plain text and machine data. It does not draw cards or change a terminal theme.                                                                                                     |
+| `bin/toolshed` type checking   | The extensionless Node entry point only passes arguments to checked JavaScript in `lib/cli.mjs`.                                                                                                  |
+| `pi/`                          | The Pi extension with `find_tool`. It reads only its settings, the catalog they name and the package entries, and starts only this checkout's `toolshed`. Setup alone loads `pi/count-tools.mjs`. |
+| `skills/`                      | The `toolshed-authoring` skill, linked into Pi and Claude Code by `lib/setup-skills.mjs`. It names no person, computer or skill of someone else.                                                  |
+| `package-lock.json` formatting | npm owns the lockfile's formatting. Security checks still read the file.                                                                                                                          |

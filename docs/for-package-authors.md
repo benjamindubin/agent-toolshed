@@ -6,6 +6,40 @@ For command declarations, publish a JSON object with a `commands` array. Give ea
 
 For tool snapshots, supply the saved metadata rather than a server address that must be contacted. Label the account and placement scopes when they distinguish observations. Use the source's `reference`, `observedAt`, and `context` fields to say where and when you collected the snapshot. A saved MCP tools list reports exposure at collection time, not the current state of the server. Keep permissions and successful use in separate observation records if you have that evidence.
 
+## Offer your command to `find`
+
+A person who installs your package can find its command with `toolshed find`, and with `find_tool` in Pi, without writing a catalog entry. Your package needs no code of Toolshed for this, and works as before without it.
+
+Have your setup write one file:
+
+```text
+$XDG_DATA_HOME/toolshed/entries/PACKAGE.json
+```
+
+Use `~/.local/share` when `XDG_DATA_HOME` is not set or is not an absolute path. `PACKAGE` is the name of your package. Create the folder if it is missing, and write the file whether or not Toolshed is installed. When your package is uninstalled, remove the file only if it is unchanged.
+
+The file has the `toolshed.declarations.v1` format, with the fields of the [reference](reference.md#neutral-declarations). This one offers the invented command `sprinkler`:
+
+```json
+{
+  "schema": "toolshed.declarations.v1",
+  "entries": [
+    {
+      "id": "sprinkler-run",
+      "kind": "cli",
+      "name": "Water a garden bed",
+      "aliases": ["water the plants", "turn on the sprinkler"],
+      "call": "sprinkler run BED",
+      "sideEffects": ["Opens the water"]
+    }
+  ]
+}
+```
+
+The person's catalog wins. When it has an entry for the same command, only that entry shows. Begin the `call` of a `cli` entry with your program's own name, because [that word names the command](reference.md#package-entries). Give every entry an `id` of its own that starts with your program's name, as `sprinkler-run` does. That makes it unlikely to meet the ID of another package.
+
+Toolshed reads the file as data and runs nothing in it. A file that is not valid is left out whole, with a notice that names it. An unknown field makes it invalid. A restricted run of an agent sees an entry only when its `sandbox_reach` allows that.
+
 ## Describe when to use a tool
 
 Write tool names, descriptions, and aliases as a precise contract for both `find` and the calling model. Keyword ranking puts exact normalized names first, then exact aliases, then matching words across names, aliases, tags, categories, and descriptions.

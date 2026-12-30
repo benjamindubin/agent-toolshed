@@ -219,9 +219,10 @@ test("check --questions passes offline on config and saved catalog, and fails on
 
 test("worked examples in docs/for-package-authors.md pass check --questions at rank bar 1", async (t) => {
   const doc = await readFile(join(root, "docs/for-package-authors.md"), "utf8");
-  const blocks = [...doc.matchAll(/^```json\n([\s\S]*?)^```$/gm)].map((m) =>
-    JSON.parse(m[1] ?? "{}"),
-  );
+  // A block with a schema is a whole file, not one entry.
+  const blocks = [...doc.matchAll(/^```json\n([\s\S]*?)^```$/gm)]
+    .map((m) => JSON.parse(m[1] ?? "{}"))
+    .filter((block) => !block.schema);
   assert.ok(
     blocks.length >= 2,
     "expected worked JSON examples in author guide",

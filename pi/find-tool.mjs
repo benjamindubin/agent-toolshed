@@ -1,5 +1,6 @@
 // Pi extension: `find_tool` finds the tool for a job, and the tools it can find may leave the view of the model.
-// - With each search it passes every tool that the session can use to Toolshed, beside the person's own catalog.
+// - With each search it passes every tool that the session can use to Toolshed, beside the person's own catalog and
+//   the entries of installed packages.
 // - A hidden tool stays active, and `codemode` calls it. Only its declaration leaves the request (`prepareLoadout`, under
 //   Tool Exposure in Pi's docs/extensions.md). What is hidden is always in the list that is searched.
 // - Without `codemode`, or when the catalog cannot be read, Pi shows what it would show without this extension.
@@ -9,7 +10,14 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { covers, lineOf } from "../lib/catalog.mjs";
+import {
+  besidePackages,
+  covers,
+  lineOf,
+  packageEntriesFolder,
+  readPackageEntries,
+} from "../lib/catalog.mjs";
+import { diagnostic } from "../lib/cli.mjs";
 import { errorMessage } from "../lib/io.mjs";
 import { messages } from "../lib/messages.mjs";
 import { readSettings, searchSettingsPath } from "../lib/semantic-search.mjs";
@@ -109,11 +117,22 @@ const catalogPath = () => {
   const { catalog } = readObject(searchSettingsPath());
   return typeof catalog === "string" ? catalog : null;
 };
-/** @returns {any[]} */
+/** An entry's text with its control characters escaped and its line breaks kept. @param {string} text */
+const shown = (text) => text.split("\n").map(safeText).join("\n");
+
+/** The entries that `find` searches, and what it says about package files it cannot use.
+ * @returns {{list: any[], notices: string}} */
 function entries() {
   const path = catalogPath();
-  const { entries: list } = path ? readObject(path) : {};
-  return Array.isArray(list) ? list : [];
+  const { entries: own } = path ? readObject(path) : {};
+  const list = Array.isArray(own) ? own : [];
+  if (readObject(searchSettingsPath()).packageEntries === false)
+    return { list, notices: "" };
+  const offered = readPackageEntries(packageEntriesFolder());
+  return {
+    list: besidePackages(list, offered.entries),
+    notices: offered.problems.map(diagnostic).join("").trim(),
+  };
 }
 
 /** Whether only another tool, such as codemode, can call this one. @param {Any} tool */
@@ -305,7 +324,7 @@ export default function findTool(pi) {
       const asked = job.trim();
       const known = usable();
       const exact = known.find((tool) => tool.name === asked);
-      const listed = entries();
+      const { list: listed, notices } = entries();
       const entry = listed.find((one) => one.id === asked);
       if (exact || entry)
         return answer(
@@ -320,17 +339,24 @@ export default function findTool(pi) {
               : []),
             ...(entry
               ? [
-                  `${entry.id}: ${[...new Set([entry.call, entry.interface].map((text) => text?.trim()))].filter(Boolean).join("\n") || entry.name}`,
+                  shown(
+                    `${entry.id}: ${[...new Set([entry.call, entry.interface].map((text) => text?.trim()))].filter(Boolean).join("\n") || entry.name}`,
+                  ),
                   // The tool of this name is above.
                   ...callsFor(
                     [entry],
                     known.filter((tool) => tool !== exact),
                     asked,
                   ).lines.map((line) => `  ${line}`),
-                  ...(entry.requirements ?? []).map(messages.finderRequires),
-                  ...(entry.sideEffects ?? []).map(messages.finderChanges),
+                  ...(entry.requirements ?? [])
+                    .map(messages.finderRequires)
+                    .map(shown),
+                  ...(entry.sideEffects ?? [])
+                    .map(messages.finderChanges)
+                    .map(shown),
                 ]
               : []),
+            ...(notices ? [notices] : []),
           ].join("\n"),
         );
 
@@ -410,6 +436,8 @@ export default function findTool(pi) {
     async (/** @type {any} */ _event, /** @type {any} */ ctx) => {
       // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view. No network is used.
       let broken = "";
+      // A package file that cannot be used leaves the finder at work.
+      let skipped = "";
       try {
         const { catalog } = await readSettings(undefined);
         if (catalog) {
@@ -417,13 +445,15 @@ export default function findTool(pi) {
             signal: over.signal,
           });
           if (code !== 0) broken = said || `exit ${code}`;
-        }
+          else skipped = said;
+        } else skipped = entries().notices;
       } catch (error) {
         broken = errorMessage(error);
       }
       if (over.signal.aborted) return;
       works = broken === "";
       if (!works) ctx.ui.notify(messages.finderAside(broken), "warning");
+      else if (skipped) ctx.ui.notify(skipped, "warning");
       follow(ctx.model);
     },
   );

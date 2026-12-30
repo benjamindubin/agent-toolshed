@@ -127,19 +127,39 @@ A source's identity is the exact tuple of source ID, account, and placement. An 
 
 An identical source record under the same identity is accepted once. That includes its path, scope, metadata, and digest. Identical normalized entries under the same identity are also accepted once. A difference under the same identity is an error that names both locations. To represent distinct capabilities, use distinct entry IDs or source scopes. To keep an entry ID stable across a rename, set it explicitly in a neutral declaration.
 
+## Package entries
+
+An installed package can add its own tools to the search. It puts one file, `PACKAGE.json`, in the `toolshed/entries` folder of the XDG data home: `$XDG_DATA_HOME` when that is an absolute path, otherwise `~/.local/share`. The file has the [neutral declarations](#neutral-declarations) format. [The author guide](for-package-authors.md#offer-your-command-to-find) has the contract for packages.
+
+`find`, `show`, `sources`, and the Pi tool `find_tool` read these files beside your catalog, and also without one. Each file is a source with the ID `package:PACKAGE`, the adapter `declarations`, and the file's full path. `build` and `check` read only the files that you give them.
+
+A call that names its catalog with `--catalog` searches that file alone. A script gets the same answer whatever is installed. The [setting](settings.md#search-settings) `packageEntries` turns the files off for every other call.
+
+Your catalog wins. A package's entry is left out when an entry of your catalog is for the same command or tool:
+
+- The two have the same `id`.
+- The package's entry is a `cli` entry, your entry is one too, and they call the same program. The programs of an entry are the first word of each form of its `interface` and `call`, without folders. `|` or `;` ends a form, and `Shell:` before it does not count. The word `only` names no program. Without an `interface` and a `call`, the whole `name` stands in.
+- The package's entry has another kind, and your entry [covers](#query-and-rebuild) a tool with its `name`.
+
+This comes before run grants. A package's entry does not show in place of a catalog entry that a run may not use. Two packages that offer the same command both show.
+
+A file that cannot be read, is not a regular file, or is not a valid declarations file is left out whole. Each query names it on standard error, and goes on with the rest. A folder that cannot be listed is named the same way. `find_tool` shows the notice when a session starts and in its answers. A missing or empty folder changes nothing. Names that do not end in `.json` are ignored.
+
+The files are data. Toolshed runs nothing in them, and escapes their terminal control characters as it does for catalog entries.
+
 ## Query and rebuild
 
 `find` joins its `JOB` arguments with spaces. A blank job is a usage error.
 
 Keyword search normalizes to Unicode NFC and lowercase. It splits words at punctuation and indexes both whole mixed-case identifiers and their parts. It ranks an exact name first, then an exact alias, then names and aliases with the same words. Other matches rank by term coverage, then by weighted BM25 over names, aliases, tags, categories, and descriptions. A field word that begins with a search term also matches it, and a tool that matches only some terms still counts. Name, source identity, and entry ID break ties.
 
-`--tools FILE` adds tools that no catalog holds, and `--tools -` reads them from standard input. The input has the form of the `native-tools` adapter and passes the same checks. Pass only tools that may be found, because Toolshed does not judge that. `--tools` works without a catalog. When `--catalog` or the settings name one, `find` searches both together.
+`--tools FILE` adds tools that no catalog holds, and `--tools -` reads them from standard input. The input has the form of the `native-tools` adapter and passes the same checks. Pass only tools that may be found, because Toolshed does not judge that. `--tools` works without a catalog. When `--catalog` or the settings name one, `find` searches both together. [Package entries](#package-entries) count as catalog entries here and below.
 
 A passed tool has its own name as its ID, so `find` prints it as `NAME: NAME`. If a catalog entry covers it, only that entry is listed. An entry covers a tool when its kind is not `cli` and its `name` equals the tool's name, or its `interface` or `call` holds that name as a whole word. Letters, digits, `_`, `-`, and a colon between two of them belong to a word, and case counts.
 
 If several entries cover a tool, all of them stay. With `--open`, an entry for special runs stays when it covers a passed tool, because the caller has that tool. The entry's call then carries its warning.
 
-With run grants, `find` leaves out the catalog entries that the run may not use. The passed tools stay, because the caller already has them. `show` explains catalog entries only, so it does not know a passed tool.
+With run grants, `find` leaves out the catalog and package entries that the run may not use. The passed tools stay, because the caller already has them. `show` explains catalog and package entries only, so it does not know a passed tool.
 
 When a classifier is configured, `find` asks it one question, whose options are the tools in scope. For a tool with aliases, the classifier reads the name and the aliases. For a tool without aliases, it reads the name and the first 80 characters of the description, with each run of white space as one space. `descriptionLength` changes that number, and `sendDescriptions` turns descriptions off. A tool without either is named alone.
 
@@ -254,7 +274,7 @@ With any other answer, the search goes by words. A relay is a program that passe
 
 ## Trust boundary
 
-The `toolshed` command does not crawl directories, read credential stores, discover live tools, load sources as code, or launch commands. The Pi extension reads the tools of its own session from Pi and starts only this command. Setup starts your Pi to count its tools. Only configured `find` or `check --questions` contacts an endpoint. Each sends these fields:
+The `toolshed` command lists one folder, the [package entries](#package-entries) folder, and crawls no other. It does not read credential stores, discover live tools, load sources as code, or launch commands. The Pi extension reads the tools of its own session from Pi and starts only this command. Setup starts your Pi to count its tools. Only configured `find` or `check --questions` contacts an endpoint. Each sends these fields:
 
 - the job, or the task question
 - the `name` of every tool in scope

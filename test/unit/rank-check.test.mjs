@@ -319,6 +319,7 @@ test("readSettings returns the shipped defaults, takes each setting and rejects 
     findMinShare: 0.1,
     descriptionLength: 80,
     sendDescriptions: true,
+    packageEntries: true,
   };
   assert.deepEqual(
     await readSettings(undefined, join(dir, "empty-home")),
@@ -331,6 +332,7 @@ test("readSettings returns the shipped defaults, takes each setting and rejects 
     ["findMinShare", 1],
     ["descriptionLength", 0],
     ["sendDescriptions", false],
+    ["packageEntries", false],
   ])) {
     assert.deepEqual(await read({ [key]: value }), {
       ...defaults,
@@ -354,6 +356,7 @@ test("readSettings returns the shipped defaults, takes each setting and rejects 
     ["findMinShare", [1.01, ...wrong]],
     ["descriptionLength", [1.5, ...wrong]],
     ["sendDescriptions", [0, "false", {}]],
+    ["packageEntries", [0, "false", {}]],
   ]))
     for (const value of values)
       await assert.rejects(

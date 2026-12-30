@@ -13,7 +13,7 @@ import { messages } from "../../lib/messages.mjs";
 import { runSetup } from "../../lib/setup.mjs";
 import { safeText } from "../../lib/validation.mjs";
 import { root, writeConfig, writeJson } from "../helpers/cli.mjs";
-import { plainFetch, tempDir } from "../helpers/temp.mjs";
+import { keepEnv, plainFetch, tempDir } from "../helpers/temp.mjs";
 
 const ALLOWED_KINDS = new Set([
   "info",
@@ -81,6 +81,9 @@ function normalizeText(value, base) {
 /** @param {import("node:test").TestContext} t */
 async function buildRows(t) {
   const dir = await tempDir(t);
+  // The computer's own package entries must not reach the messages.
+  keepEnv(t);
+  process.env.XDG_DATA_HOME = dir;
   const previousCwd = process.cwd();
   process.chdir(dir);
   t.after(() => process.chdir(previousCwd));
@@ -528,6 +531,27 @@ async function buildRows(t) {
   const closed = await captureCli(["--help"], { stdout: closingStdout });
   assert.equal(closed.status, 2);
   record("cli.error.closed-output", "error", closed.stderr, "lib/cli.mjs");
+
+  // Package entry files that cannot be used.
+  const packaged = join(dir, "data");
+  await mkdir(join(packaged, "toolshed/entries/example.json"), {
+    recursive: true,
+  });
+  await writeJson(join(dir, "unlisted/toolshed/entries"), "not a folder");
+  for (const [key, data] of /** @type {const} */ ([
+    ["cli.package.file-skipped", packaged],
+    ["cli.package.folder-unreadable", join(dir, "unlisted")],
+  ])) {
+    const result = await captureCli(["sources"], {
+      env: { XDG_DATA_HOME: data },
+    });
+    record(
+      key,
+      "warning",
+      `${result.stderr.split("\n")[0]}\n`,
+      "lib/messages.mjs",
+    );
+  }
 
   // Catalog identity and integrity errors.
   await writeJson(join(dir, "conflict-source.json"), {
