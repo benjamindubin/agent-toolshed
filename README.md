@@ -145,3 +145,4 @@ Uninstall removes the command link from that clone, the skill's links, any uncha
 These packages work beside agent-toolshed. Each is optional: agent-toolshed needs none of them, and none of them needs agent-toolshed.
 
 - [home-repo-template](https://github.com/benjamindubin/home-repo-template) creates a home repository for the Pi coding agent, with instructions, skills and pointers to your other repositories. In such a home, the skill keeps the catalog beside your instructions, and can add a check to the startup report that tells you when the catalog is out of date.
+- [agent-projects](https://github.com/benjamindubin/agent-projects) gives each project one folder of Markdown files that you and your coding agents share. Agents find its commands through Toolshed without an entry from you.
