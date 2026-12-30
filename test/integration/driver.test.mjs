@@ -28,6 +28,7 @@ async function fixture(t) {
   }
   for (const name of [
     "check",
+    "scan-code",
     "test",
     "test-workers",
     "test-pool.mjs",
@@ -46,9 +47,14 @@ async function fixture(t) {
   for (const file of [
     "node_modules/.bin/biome",
     "node_modules/.bin/tsc",
-    ...["shfmt", "shellcheck", "gitleaks", "semgrep", "osv-scanner"].map(
-      (name) => `bin/${name}`,
-    ),
+    ...[
+      "shfmt",
+      "shellcheck",
+      "gitleaks",
+      "semgrep",
+      "curl",
+      "osv-scanner",
+    ].map((name) => `bin/${name}`),
   ]) {
     await writeFile(join(dir, file), noop, { mode: 0o755 });
   }
@@ -123,10 +129,11 @@ test("the full driver runs each test once", async (t) => {
 test("offline Semgrep is visible on success and fails a required run", async (t) => {
   const dir = await fixture(t);
   await writeFile(
-    join(dir, "bin/semgrep"),
-    '#!/bin/sh\necho "Failed to download configuration" >&2\nexit 2\n',
+    join(dir, "bin/curl"),
+    '#!/bin/sh\necho "curl: (6) Could not resolve host" >&2\nexit 6\n',
   );
-  const notice = /semgrep: could not download the standard rule packs/;
+  const notice =
+    /Semgrep.* its rule packs did not download .*Could not resolve host/;
   const optional = run(dir, "test", "", "3", "0");
   assert.equal(optional.status, 0, optional.stdout + optional.stderr);
   assert.match(optional.stdout + optional.stderr, notice);

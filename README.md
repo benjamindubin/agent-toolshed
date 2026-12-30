@@ -123,7 +123,7 @@ The search was tried with 120 short jobs on 250 tools of five public MCP servers
 
 ## Run the tests
 
-Use npm 10 or later for the development dependencies. Install shfmt, ShellCheck, gitleaks, Semgrep, and osv-scanner at the versions listed in `repo.json`. Semgrep and osv-scanner use the network. Classifier tests use a local fixture server, not a live classifier.
+Use npm 10 or later for the development dependencies. Install shfmt, ShellCheck, gitleaks, Semgrep, curl, and osv-scanner at the versions listed in `repo.json`. Semgrep and osv-scanner use the network. Classifier tests use a local fixture server, not a live classifier.
 
 ```sh
 npm ci
