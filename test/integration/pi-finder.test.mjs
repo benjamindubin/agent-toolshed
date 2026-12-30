@@ -27,6 +27,8 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
   const dir = await tempDir(t);
   keepEnv(t);
   process.env.XDG_CONFIG_HOME = dir;
+  // The computer's own package entries must not reach a test.
+  process.env.XDG_DATA_HOME = dir;
   delete process.env.PI_DELEGATED_RUN;
   delete process.env.PI_DELEGATED_RUN_FOLDER;
   mkdirSync(join(dir, "toolshed"));
@@ -360,4 +362,110 @@ test("a shorter text changes no more of a tool's form than its descriptions", ()
       },
     },
   });
+});
+
+/** Puts a package's entry file where installed packages put it. @param {string} dir @param {string} name @param {string} text */
+function install(dir, name, text) {
+  mkdirSync(join(dir, "toolshed/entries"), { recursive: true });
+  writeFileSync(join(dir, `toolshed/entries/${name}.json`), text);
+}
+
+/** @param {...object} entries */
+const offered = (...entries) =>
+  JSON.stringify({ schema: "toolshed.declarations.v1", entries });
+
+const sprinkler = {
+  id: "sprinkler",
+  kind: "cli",
+  name: "Water the plants",
+  call: "sprinkler run BED",
+  requirements: ["A full tank"],
+};
+
+test("a package's program is found without a catalog, and its ID gives the details", async (t) => {
+  const pi = await load(t, {});
+  install(pi.dir, "sprinkler", offered(sprinkler));
+  await pi.start();
+  assert.deepEqual([pi.notices, pi.prepared()], [[], 1]);
+  assert.match(
+    await pi.ask("water the plants"),
+    /^sprinkler: sprinkler run BED/,
+  );
+  assert.match(
+    await pi.ask("sprinkler"),
+    /^sprinkler: sprinkler run BED\nRequires: A full tank/,
+  );
+});
+
+test("a package's entry for a tool of the session leads to the call of that tool", async (t) => {
+  const pi = await load(t, { tools: [tool("garden_water", "Pour.")] });
+  install(
+    pi.dir,
+    "garden",
+    offered({
+      id: "beds",
+      kind: "native",
+      name: "Water the plants",
+      interface: "garden_water",
+    }),
+  );
+  assert.match(
+    await pi.ask("water the plants"),
+    /^beds: garden_water\n {2}in codemode, return await tools\.garden_water\(/,
+  );
+});
+
+test("a package file that cannot be used is named, and the finder goes on", async (t) => {
+  const pi = await load(t, {});
+  install(pi.dir, "sprinkler", offered(sprinkler));
+  install(pi.dir, "broken", "{");
+  const notice = /toolshed: Skipped package entry file .*broken\.json/;
+  await pi.start();
+  assert.equal(pi.notices.length, 1);
+  assert.match(pi.notices[0] ?? "", notice);
+  assert.equal(pi.prepared(), 1);
+  for (const job of ["water the plants", "sprinkler"]) {
+    const said = await pi.ask(job);
+    assert.match(said, /^sprinkler: sprinkler run BED/);
+    assert.equal(said.match(new RegExp(notice, "g"))?.length, 1, said);
+  }
+});
+
+test("beside a catalog, a package file that cannot be used is named at the start", async (t) => {
+  const pi = await load(t, {});
+  await catalogOf(pi.dir, [
+    { id: "lamp", kind: "cli", name: "Light a lamp", call: "lamp on" },
+  ]);
+  install(pi.dir, "broken", "{");
+  await pi.start();
+  assert.equal(pi.notices.length, 1);
+  assert.match(
+    pi.notices[0] ?? "",
+    /Skipped package entry file .*broken\.json/,
+  );
+  assert.equal(pi.prepared(), 1);
+});
+
+test("the catalog's entry wins in the finder too, and packageEntries turns the entries off", async (t) => {
+  const pi = await load(t, {});
+  await catalogOf(pi.dir, [
+    {
+      id: "mine",
+      kind: "cli",
+      name: "Water by hand",
+      call: "sprinkler hold",
+    },
+  ]);
+  install(pi.dir, "sprinkler", offered(sprinkler));
+  assert.equal(
+    await pi.ask("water"),
+    "mine: sprinkler hold\ntoolshed: Keyword search.",
+  );
+  assert.doesNotMatch(await pi.ask("sprinkler"), /full tank/);
+  writeFileSync(
+    join(pi.dir, "toolshed/settings.json"),
+    '{"packageEntries":false}',
+  );
+  assert.match(await pi.ask("water the plants"), /^No tool fits\./);
+  assert.doesNotMatch(await pi.ask("sprinkler"), /full tank/);
 });
