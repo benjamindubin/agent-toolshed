@@ -177,6 +177,11 @@
       "default": null
     },
     {
+      "key": "packageEntries",
+      "question": "Whether find, show, sources and find_tool read the entries of installed packages",
+      "default": true
+    },
+    {
       "key": "findMinScore",
       "question": "The lowest score of a tool that find shows from the classifier",
       "default": 0.02
