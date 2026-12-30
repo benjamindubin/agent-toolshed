@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { root, sandbox, writeConfig, writeJson } from "../helpers/cli.mjs";
@@ -418,4 +418,21 @@ test("check reads only the files it is given", async (t) => {
   ]);
   const checked = run("check", "--config", "config.json", "--catalog", file);
   assert.deepEqual(checked, { status: 0, stdout: "OK\n", stderr: "" });
+});
+
+test("the example of the author guide is a file that find reads", async (t) => {
+  const { run, folder } = await fixture(t);
+  const guide = await readFile(
+    join(root, "docs/for-package-authors.md"),
+    "utf8",
+  );
+  const section = guide
+    .split("\n## Offer your command to `find`\n")[1]
+    ?.split("\n## ")[0];
+  const example = section?.match(/```json\n([\s\S]*?)```/u)?.[1];
+  assert.ok(example);
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "sprinkler.json"), example);
+  const { stdout, stderr } = run("find", "water the plants");
+  assert.equal(stdout, "sprinkler-run: sprinkler run BED\n", stderr);
 });

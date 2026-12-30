@@ -22,7 +22,7 @@ Setup links it into each program that has a folder on this computer: `~/.pi/agen
 
 ## The finder for Pi
 
-Toolshed is also a Pi package with one extension. It gives the model the tool `find_tool`: the model names a job and gets the tools that fit, each with the call that works in this session. It searches every tool that the session can use, those of MCP servers included, and the programs of your catalog. You need no catalog for the tools of the session.
+Toolshed is also a Pi package with one extension. It gives the model the tool `find_tool`: the model names a job and gets the tools that fit, each with the call that works in this session. It searches every tool that the session can use, those of MCP servers included, and the programs of your catalog and of [installed packages](reference.md#package-entries). You need no catalog for the tools of the session.
 
 The extension also takes the declarations of these tools out of the model's view, which shortens the start of each session. A hidden tool stays active: the model calls it through Pi's `codemode`, and the finder can find each one. Pi's own tools stay in view. If you set Pi's `codemode.mode` to `only`, Pi lists every tool itself, and that list stays.
 
@@ -47,11 +47,11 @@ After a yes, setup adds this clone to Pi's packages, and `codemode`, Pi's tool f
 
 A value of the wrong kind counts as absent. The finder steps aside, and Pi works as without it, in four cases: `codemode` is off, the session's model is in `allToolsFor`, the run is a delegated one with grants of its own, or Toolshed's settings or catalog cannot be read. In the last case, a notice says why.
 
-With a [classifier](#search-settings), a search sends it the job, and the name and the start of the description of each of the session's tools. Of a catalog entry it sends the name and the aliases, or the start of the description when it has no aliases. This works for up to 254 tools and entries together. `"sendDescriptions": false` in the search settings keeps the descriptions back. With more, the search goes by words, and nothing is sent.
+With a [classifier](#search-settings), a search sends it the job, and the name and the start of the description of each of the session's tools. Of a catalog or package entry it sends the name and the aliases, or the start of the description when it has no aliases. This works for up to 254 tools and entries together. `"sendDescriptions": false` in the search settings keeps the descriptions back. With more, the search goes by words, and nothing is sent.
 
 ## Catalog settings
 
-There is no default config or catalog path. Pass `--config FILE` to build or check. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
+There is no default config or catalog path. Pass `--config FILE` to build or check. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. Neither do `find`, `show`, and `sources` when installed packages offer [entries](reference.md#package-entries). The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
 
 The default build format is JSON. Set `--format markdown` to change it for a build or comparison. Build writes to standard output unless you give it `--output FILE`. A comparison needs the format used to build the file.
 
@@ -59,24 +59,25 @@ The [reference](reference.md) defines the build config and command arguments. Ca
 
 ## Search settings
 
-`find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` key of the default file, and accept no `--settings`. `build` and `check` without `--questions` do not read search settings.
+`find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` and `packageEntries` keys of the default file, and accept no `--settings`. `build` and `check` without `--questions` do not read search settings.
 
-| Key                      | Meaning                                                                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog`                | Optional absolute path to the catalog that `find`, `show`, and `sources` read. Overridden by `--catalog`.                                                     |
-| `classifier.relayFile`   | Absolute path to an existing relay descriptor. Use this instead of `url`, `auth`, and `headers`.                                                              |
-| `classifier.url`         | Full System One endpoint URL, including its request path. Use HTTPS or loopback HTTP.                                                                         |
-| `classifier.model`       | Model name served by the endpoint.                                                                                                                            |
-| `classifier.auth.env`    | Environment variable that holds the credential. Omit `auth` when the endpoint needs no credential.                                                            |
-| `classifier.auth.header` | Header that carries the credential. Defaults to `Authorization`.                                                                                              |
-| `classifier.auth.prefix` | Prefix before the credential. Defaults to `Bearer `, including the space. Use `""` for no prefix.                                                             |
-| `classifier.headers`     | Optional map of non-secret HTTP header names and values, such as a route label expected by a relay. Use `auth` for credentials.                               |
-| `rankBar`                | Optional positive integer maximum rank required by `check --questions`. Defaults to `3`. Overridden by `--rank-bar N`.                                        |
-| `resultLimit`            | Optional number of tools that `find` shows at most from a classifier ranking, or `"all"`. Defaults to `3`. Overridden by `--limit`.                           |
-| `findMinScore`           | Optional lowest score, from 0 to 1, of a tool that `find` shows from the classifier. The best keyword match needs no score. Defaults to `0.02`.               |
-| `findMinShare`           | Optional lowest share, from 0 to 1, of the best tool's score that another tool from the classifier needs before `find` shows it too. Defaults to `0.1`.       |
-| `descriptionLength`      | Optional number of characters, 0 or more, that the classifier reads of the description of a tool without aliases. `0` sends no description. Defaults to `80`. |
-| `sendDescriptions`       | Optional `true` or `false`. With `false`, no description is sent to the classifier, whatever `descriptionLength` says. Defaults to `true`.                    |
+| Key                      | Meaning                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog`                | Optional absolute path to the catalog that `find`, `show`, and `sources` read. Overridden by `--catalog`.                                                        |
+| `packageEntries`         | Optional `true` or `false`. With `false`, the [package entries](reference.md#package-entries) are not read. Defaults to `true`. `--catalog` leaves them out too. |
+| `classifier.relayFile`   | Absolute path to an existing relay descriptor. Use this instead of `url`, `auth`, and `headers`.                                                                 |
+| `classifier.url`         | Full System One endpoint URL, including its request path. Use HTTPS or loopback HTTP.                                                                            |
+| `classifier.model`       | Model name served by the endpoint.                                                                                                                               |
+| `classifier.auth.env`    | Environment variable that holds the credential. Omit `auth` when the endpoint needs no credential.                                                               |
+| `classifier.auth.header` | Header that carries the credential. Defaults to `Authorization`.                                                                                                 |
+| `classifier.auth.prefix` | Prefix before the credential. Defaults to `Bearer `, including the space. Use `""` for no prefix.                                                                |
+| `classifier.headers`     | Optional map of non-secret HTTP header names and values, such as a route label expected by a relay. Use `auth` for credentials.                                  |
+| `rankBar`                | Optional positive integer maximum rank required by `check --questions`. Defaults to `3`. Overridden by `--rank-bar N`.                                           |
+| `resultLimit`            | Optional number of tools that `find` shows at most from a classifier ranking, or `"all"`. Defaults to `3`. Overridden by `--limit`.                              |
+| `findMinScore`           | Optional lowest score, from 0 to 1, of a tool that `find` shows from the classifier. The best keyword match needs no score. Defaults to `0.02`.                  |
+| `findMinShare`           | Optional lowest share, from 0 to 1, of the best tool's score that another tool from the classifier needs before `find` shows it too. Defaults to `0.1`.          |
+| `descriptionLength`      | Optional number of characters, 0 or more, that the classifier reads of the description of a tool without aliases. `0` sends no description. Defaults to `80`.    |
+| `sendDescriptions`       | Optional `true` or `false`. With `false`, no description is sent to the classifier, whatever `descriptionLength` says. Defaults to `true`.                       |
 
 ```json
 {
@@ -102,6 +103,6 @@ When the credential or relay is unavailable, a request fails, or there are more 
 
 ## Run grants
 
-A program that starts agents with limited access can write down what a run may use, in a JSON file called the run grants. `find` and `show` accept `--grants FILE` and then show only what that run can reach. The [reference](reference.md#run-grants) has the format, the matching rules and the `operations` field. `--grants FILE` takes precedence over `PI_DELEGATED_RUN_FOLDER`. When `--grants` is omitted and `PI_DELEGATED_RUN_FOLDER` is set in the environment, Toolshed reads `grants.json` from that folder. When neither is present, `find` and `show` read the full catalog. Grants limit the catalog and not the tools that a caller passes with `find --tools`.
+A program that starts agents with limited access can write down what a run may use, in a JSON file called the run grants. `find` and `show` accept `--grants FILE` and then show only what that run can reach. The [reference](reference.md#run-grants) has the format, the matching rules and the `operations` field. `--grants FILE` takes precedence over `PI_DELEGATED_RUN_FOLDER`. When `--grants` is omitted and `PI_DELEGATED_RUN_FOLDER` is set in the environment, Toolshed reads `grants.json` from that folder. When neither is present, `find` and `show` read the full catalog. Grants limit the catalog and the package entries, and not the tools that a caller passes with `find --tools`.
 
 An invalid `PI_DELEGATED_RUN_FOLDER` path, a missing or unreadable grants file, or invalid JSON exits with status 2. Toolshed never falls back to the unfiltered catalog when grants filtering is active.
