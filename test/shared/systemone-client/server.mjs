@@ -12,7 +12,7 @@ import { join } from "node:path";
  * @typedef {{ probability?: number, probabilities?: number[] }} Values The probabilities of a right answer.
  * @typedef {{ type?: string, criteria?: Record<string, string> }} Question
  * @typedef {{ method: string | undefined, path: string | undefined, headers: import("node:http").IncomingHttpHeaders,
- *   text: string, json: any, closed: Promise<void>, release: () => void }} ReceivedRequest
+ *   text: string, json: any, isClosed: () => boolean, release: () => void }} ReceivedRequest
  * @typedef {Awaited<ReturnType<typeof startServer>>} Server
  */
 
@@ -92,14 +92,18 @@ export async function startServer({ reply = {}, values, overSocket = false }) {
       json = undefined;
     }
     let release = () => {};
+    let closed = false;
+    res.once("close", () => {
+      closed = true;
+    });
     const request = {
       method: req.method,
       path: req.url,
       headers: req.headers,
       text,
       json,
-      /** Resolves when the connection of this request ends. */
-      closed: new Promise((resolve) => res.once("close", () => resolve(undefined))),
+      /** Whether the connection of this request has ended. */
+      isClosed: () => closed,
       /** Send the rest of an answer that the case holds back. */
       release: () => release(),
     };
@@ -133,10 +137,15 @@ export async function startServer({ reply = {}, values, overSocket = false }) {
     for (const resolve of waiting.splice(0)) resolve(request);
   });
 
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(socketPath ? { path: socketPath } : { host: "127.0.0.1", port: 0 }, () => resolve(undefined));
-  });
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(socketPath ? { path: socketPath } : { host: "127.0.0.1", port: 0 }, () => resolve(undefined));
+    });
+  } catch (error) {
+    if (folder) rmSync(folder, { recursive: true, force: true });
+    throw error;
+  }
   // A client that never settles must end as a failed test, not keep the test file alive.
   server.unref();
 

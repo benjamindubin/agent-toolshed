@@ -177,21 +177,24 @@ async function runCase(adapter, tc, atEnd) {
     const pending = ask();
     const request = await Promise.race([arrived, pending.then(() => undefined)]);
     assert.ok(request, "the client gave up before it was cancelled");
-    if (reply.hold === "half") {
-      // The client must have begun to read the first half. That the server has sent it does not show this. Once a whole
-      // second request has ended, the client has handled everything that reached it before that request.
+    // Once a whole second request has ended, the client has handled everything that reached it before that request.
+    const passSecondRequest = async () => {
       const reached = server.nextRequest();
       const answered = client.ask({ state, question, signal: new AbortController().signal });
       const next = await Promise.race([reached, answered.then(() => undefined)]);
-      assert.ok(next, "a second request must reach the server while the first one is open");
+      assert.ok(next, "a second request must reach the server");
       next.release();
       checkOutcome(await answered, { ...tc, expect: { result: true } }, result);
-    }
+    };
+    // The client must have begun to read the first half. That the server has sent it does not show this.
+    if (reply.hold === "half") await passSecondRequest();
     control.abort();
-    // The rest of the answer stays held back, so only the client can end this connection. If it never does, the test
+    // The rest of the answer stays held back. So a client that ignores the cancel never gets past this line, and the test
     // runner's own time limit ends the case.
-    await request.closed;
     checkOutcome(await pending, tc, result);
+    // The client still works, and it has closed the connection before it said that it was cancelled.
+    await passSecondRequest();
+    assert.ok(request.isClosed(), "the client must close the connection of a cancelled request");
   } else {
     checkOutcome(await ask(), tc, result);
   }
@@ -218,14 +221,14 @@ export function testSystemOneClient(adapter) {
   checkAdapter(adapter);
   for (const tc of cases) {
     const reason = reasonAgainst(tc, adapter.cannot ?? {});
-    test(`${adapter.name} ${tc.name} [${tc.id}]`, { skip: reason ?? false }, async () => {
+    test(`${adapter.name} ${tc.name} [${tc.id}]`, { skip: reason ?? false }, async (t) => {
       /** @type {(() => unknown)[]} */
       const cleanups = [];
-      try {
-        await runCase(adapter, tc, (cleanup) => cleanups.push(cleanup));
-      } finally {
+      // The runner calls this also when it ends a case that hangs.
+      t.after(async () => {
         for (const cleanup of cleanups.reverse()) await cleanup();
-      }
+      });
+      await runCase(adapter, tc, (cleanup) => cleanups.push(cleanup));
     });
   }
 }
