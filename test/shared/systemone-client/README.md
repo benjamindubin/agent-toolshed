@@ -80,9 +80,9 @@ If your program prints something, add it as `output`. The cases search it for th
 | `unavailable` | Nobody answered, or the connection ended too early. |
 | `cancelled` | The signal ended the request. |
 
-The cancel cases send other requests through the same client while the first one is open. When such a request has ended, the client has also handled what came before it: the first half of the answer, or the cancel. A client that takes only one request at a time cannot pass the two `cancel-during-answer` cases, so name them in `cannot`.
+The two `cancel-during-answer` cases send a second request through the same client while the first one is open. When it has ended, the client has also handled the first half of the first answer. A client that takes only one request at a time cannot pass these two cases, so name them in `cannot`.
 
-The cancel must close the connection of its request. The server holds back the rest of the answer until it has looked, so a client that reads on and only reports a cancel fails.
+The cancel must close the connection of its request. The server holds back the rest of the answer until then. A client that never closes the connection keeps its case running until the time limit of your test runner ends it, so run the cases with one, such as `node --test --test-timeout=60000`.
 
 Take the kind from what your client reports. If your client cannot tell two kinds apart, correct the client, not the adapter.
 
