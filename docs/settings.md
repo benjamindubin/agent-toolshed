@@ -99,7 +99,7 @@ Toolshed requires owner-only regular files, never symlinks, for the descriptor a
 
 `find` sends the job to this endpoint, and `check --questions` sends each task question. With it go the name and aliases of every tool in scope, or the name and the start of the description of a tool without aliases. To keep all descriptions back, set `sendDescriptions` to `false`. Configure an endpoint you trust with those inputs. An unreadable explicit file or invalid settings exits with status 2.
 
-When the credential or relay is unavailable, a request fails, or there are more than 254 tools to ask about, `find` ranks by keywords and says so on standard error, and `check --questions` exits with status 2. If the endpoint answered a `find` request with an HTTP status other than success, the message names it. Toolshed does not follow redirects, and `find` says when it got one. It repeats a request only when the endpoint refuses descriptions with status 413 or 422, once and without them.
+When the credential or relay is unavailable, a request fails, or there are more than 254 tools to ask about, `find` ranks by keywords and says so on standard error, and `check --questions` exits with status 2. If the endpoint answered a `find` request with an HTTP error status, the message names it. Toolshed does not follow redirects, and `find` says when it got one. It repeats a request only when the endpoint refuses descriptions with status 413 or 422, once and without them.
 
 ## Run grants
 

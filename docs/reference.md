@@ -169,7 +169,7 @@ From the answer, `find` prints `ID: CALL` for each tool that reaches `findMinSco
 
 If there is room, the best keyword match for the job comes last, because a short job often names a tool that the classifier passes over. If the classifier finds no tool that fits, that match stands alone, and standard error says so.
 
-The call is the entry's `call`. Without one, `find` prints the first form of its `interface`, or its name. If no tool fits, `find` prints nothing and exits with status 1. Without a classifier, or when it gives no answer, `find` ranks by keywords and says so on standard error. It then prints every match. If the endpoint answered with an HTTP status other than success, the message names the status. If it sent a redirect, the message says so. An agent that needs a short answer in every case passes `--limit N`.
+The call is the entry's `call`. Without one, `find` prints the first form of its `interface`, or its name. If no tool fits, `find` prints nothing and exits with status 1. Without a classifier, or when it gives no answer, `find` ranks by keywords and says so on standard error. It then prints every match. If the endpoint answered with an HTTP error status, the message names the status. If it sent a redirect, the message says so. An agent that needs a short answer in every case passes `--limit N`.
 
 `--wait SECONDS` ends the wait for the classifier after that time. `find` then ranks by keywords and says so on standard error. A wait above about 24 days sets no time limit. Without `--wait`, `find` waits for the answer. `--open` leaves out the entries whose call begins with the word `only`, which marks a tool that needs a special run, such as a sandbox with its own grants.
 
