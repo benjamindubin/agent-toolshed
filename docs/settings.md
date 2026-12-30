@@ -103,6 +103,8 @@ When the credential or relay is unavailable, a request fails, or there are more 
 
 ## Run grants
 
-A program that starts agents with limited access can write down what a run may use, in a JSON file called the run grants. `find` and `show` accept `--grants FILE` and then show only what that run can reach. The [reference](reference.md#run-grants) has the format, the matching rules and the `operations` field. `--grants FILE` takes precedence over `PI_DELEGATED_RUN_FOLDER`. When `--grants` is omitted and `PI_DELEGATED_RUN_FOLDER` is set in the environment, Toolshed reads `grants.json` from that folder. When neither is present, `find` and `show` read the full catalog. Grants limit the catalog and the package entries, and not the tools that a caller passes with `find --tools`.
+A program that starts agents with limited access can write down what a run may use, in a JSON file called the run grants. `find` and `show` accept `--grants FILE` and then show only what that run can reach. The [reference](reference.md#run-grants) has the format, the matching rules and the `operations` field. `--grants FILE` takes precedence over `PI_DELEGATED_RUN_FOLDER`. When `--grants` is omitted and `PI_DELEGATED_RUN_FOLDER` is set in the environment, Toolshed reads `grants.json` from that folder. When neither is present, `find` and `show` read the full catalog.
+
+Grants limit the catalog and the package entries. They do not limit the tools that a caller passes with `find --tools`.
 
 An invalid `PI_DELEGATED_RUN_FOLDER` path, a missing or unreadable grants file, or invalid JSON exits with status 2. Toolshed never falls back to the unfiltered catalog when grants filtering is active.
