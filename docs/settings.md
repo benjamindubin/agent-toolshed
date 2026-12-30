@@ -61,23 +61,23 @@ The [reference](reference.md) defines the build config and command arguments. Ca
 
 `find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` and `packageEntries` keys of the default file, and accept no `--settings`. `build` and `check` without `--questions` do not read search settings.
 
-| Key                      | Meaning                                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog`                | Optional absolute path to the catalog that `find`, `show`, and `sources` read. Overridden by `--catalog`.                                                        |
-| `packageEntries`         | Optional `true` or `false`. With `false`, the [package entries](reference.md#package-entries) are not read. Defaults to `true`. `--catalog` leaves them out too. |
-| `classifier.relayFile`   | Absolute path to an existing relay descriptor. Use this instead of `url`, `auth`, and `headers`.                                                                 |
-| `classifier.url`         | System One endpoint URL. Use HTTPS or loopback HTTP. Without a path, or with one that ends in `/v1/systemone`, requests go to `/v1/systemone`. Any other path is used as it is.                                                                            |
-| `classifier.model`       | Model name served by the endpoint.                                                                                                                               |
-| `classifier.auth.env`    | Environment variable that holds the credential. Omit `auth` when the endpoint needs no credential.                                                               |
-| `classifier.auth.header` | Header that carries the credential. Defaults to `Authorization`.                                                                                                 |
-| `classifier.auth.prefix` | Prefix before the credential. Defaults to `Bearer `, including the space. Use `""` for no prefix.                                                                |
-| `classifier.headers`     | Optional map of non-secret HTTP header names and values, such as a route label expected by a relay. Use `auth` for credentials.                                  |
-| `rankBar`                | Optional positive integer maximum rank required by `check --questions`. Defaults to `3`. Overridden by `--rank-bar N`.                                           |
-| `resultLimit`            | Optional number of tools that `find` shows at most from a classifier ranking, or `"all"`. Defaults to `3`. Overridden by `--limit`.                              |
-| `findMinScore`           | Optional lowest score, from 0 to 1, of a tool that `find` shows from the classifier. The best keyword match needs no score. Defaults to `0.02`.                  |
-| `findMinShare`           | Optional lowest share, from 0 to 1, of the best tool's score that another tool from the classifier needs before `find` shows it too. Defaults to `0.1`.          |
-| `descriptionLength`      | Optional number of characters, 0 or more, that the classifier reads of the description of a tool without aliases. `0` sends no description. Defaults to `80`.    |
-| `sendDescriptions`       | Optional `true` or `false`. With `false`, no description is sent to the classifier, whatever `descriptionLength` says. Defaults to `true`.                       |
+| Key                      | Meaning                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog`                | Optional absolute path to the catalog that `find`, `show`, and `sources` read. Overridden by `--catalog`.                                                                       |
+| `packageEntries`         | Optional `true` or `false`. With `false`, the [package entries](reference.md#package-entries) are not read. Defaults to `true`. `--catalog` leaves them out too.                |
+| `classifier.relayFile`   | Absolute path to an existing relay descriptor. Use this instead of `url`, `auth`, and `headers`.                                                                                |
+| `classifier.url`         | System One endpoint URL. Use HTTPS or loopback HTTP. Without a path, or with one that ends in `/v1/systemone`, requests go to `/v1/systemone`. Any other path is used as it is. |
+| `classifier.model`       | Model name served by the endpoint.                                                                                                                                              |
+| `classifier.auth.env`    | Environment variable that holds the credential. Omit `auth` when the endpoint needs no credential.                                                                              |
+| `classifier.auth.header` | Header that carries the credential. Defaults to `Authorization`.                                                                                                                |
+| `classifier.auth.prefix` | Prefix before the credential. Defaults to `Bearer `, including the space. Use `""` for no prefix.                                                                               |
+| `classifier.headers`     | Optional map of non-secret HTTP header names and values, such as a route label expected by a relay. Use `auth` for credentials.                                                 |
+| `rankBar`                | Optional positive integer maximum rank required by `check --questions`. Defaults to `3`. Overridden by `--rank-bar N`.                                                          |
+| `resultLimit`            | Optional number of tools that `find` shows at most from a classifier ranking, or `"all"`. Defaults to `3`. Overridden by `--limit`.                                             |
+| `findMinScore`           | Optional lowest score, from 0 to 1, of a tool that `find` shows from the classifier. The best keyword match needs no score. Defaults to `0.02`.                                 |
+| `findMinShare`           | Optional lowest share, from 0 to 1, of the best tool's score that another tool from the classifier needs before `find` shows it too. Defaults to `0.1`.                         |
+| `descriptionLength`      | Optional number of characters, 0 or more, that the classifier reads of the description of a tool without aliases. `0` sends no description. Defaults to `80`.                   |
+| `sendDescriptions`       | Optional `true` or `false`. With `false`, no description is sent to the classifier, whatever `descriptionLength` says. Defaults to `true`.                                      |
 
 ```json
 {
