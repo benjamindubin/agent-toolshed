@@ -67,13 +67,18 @@ export async function startServer({ reply = {}, values, overSocket = false }) {
       json = undefined;
     }
     let release = () => {};
+    let closed = false;
+    res.once("close", () => {
+      closed = true;
+    });
     const request = {
       method: req.method,
       path: req.url,
       headers: req.headers,
       text,
       json,
-      closed: new Promise((resolve) => res.once("close", resolve)),
+      /** Whether the connection of this request has ended. */
+      isClosed: () => closed,
       /** Send the rest of an answer that the case holds back. */
       release: () => release(),
     };

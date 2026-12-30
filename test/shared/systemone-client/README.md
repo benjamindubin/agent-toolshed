@@ -82,7 +82,7 @@ If your program prints something, add it as `output`. The cases search it for th
 
 The cancel cases send other requests through the same client while the first one is open. When such a request has ended, the client has also handled what came before it: the first half of the answer, or the cancel. A client that takes only one request at a time cannot pass the two `cancel-during-answer` cases, so name them in `cannot`.
 
-After the cancel, the client must close its connection. The cases set no time limit for this. A client that never closes it keeps its test file running.
+The cancel must close the connection of its request. The server holds back the rest of the answer until it has looked, so a client that reads on and only reports a cancel fails.
 
 Take the kind from what your client reports. If your client cannot tell two kinds apart, correct the client, not the adapter.
 

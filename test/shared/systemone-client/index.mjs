@@ -68,11 +68,19 @@ function checkServerText(shown, serverText, status) {
   }
 }
 
+/** The entry of `expect` that an outcome is held against: the one of its kind and status, or else the nearest. */
+export function expectedOutcome(expect, outcome) {
+  const allowed = expect.anyOf ?? [expect];
+  if (!("error" in outcome)) return allowed.find((one) => one.result) ?? allowed[0];
+  const errors = allowed.filter((one) => one.error);
+  const sameKind = errors.filter((one) => one.error === outcome.error?.kind);
+  return sameKind.find((one) => !one.status || one.status === outcome.error.status) ?? sameKind[0] ?? errors[0] ?? allowed[0];
+}
+
 function checkOutcome(outcome, tc, result) {
   checkNoToken(outcome);
   assert.ok(("result" in outcome) !== ("error" in outcome), "ask must give back either a result or an error");
-  const allowed = tc.expect.anyOf ?? [tc.expect];
-  const expected = allowed.find((one) => "error" in one === "error" in outcome) ?? allowed[0];
+  const expected = expectedOutcome(tc.expect, outcome);
   if (expected.result) {
     assert.equal(outcome.error, undefined, "the client must give a result");
     for (const [key, value] of Object.entries(result)) assert.deepEqual({ ...outcome.result }[key], value, key);
@@ -121,27 +129,29 @@ async function runCase(adapter, tc, atEnd) {
 
   if (tc.cancel) {
     const arrived = server.nextRequest();
-    let settled = false;
-    const pending = ask().finally(() => {
-      settled = true;
-    });
+    const pending = ask();
     const request = await Promise.race([arrived, pending]);
-    assert.ok(request.closed, "the client gave up before it was cancelled");
+    assert.ok(request.isClosed, "the client gave up before it was cancelled");
     // Once a whole second request has ended, the client has handled everything that reached it before that request.
     const passSecondRequest = async () => {
-      const secondArrived = server.nextRequest();
-      const secondPending = client.ask({ state, question, signal: new AbortController().signal });
-      (await Promise.race([secondArrived, secondPending])).release?.();
-      await secondPending;
+      const reached = server.nextRequest().then((next) => ({ next }));
+      const answered = client.ask({ state, question, signal: new AbortController().signal });
+      const { next } = await Promise.race([reached, answered]);
+      assert.ok(next, "a second request must reach the server while the first one is open");
+      next.release();
+      checkOutcome(await answered, { ...tc, expect: { result: true } }, result);
     };
     // The client must have begun to read the first half. That the server has sent it does not show this.
     if (tc.reply.hold === "half") await passSecondRequest();
     control.abort();
     await passSecondRequest();
-    // A client that ignored the cancel still waits. It now gets the whole answer and gives a result, which is wrong.
-    if (!settled) request.release();
-    checkOutcome(await pending, tc, result);
-    await request.closed;
+    // The rest of the answer is still held back, so only the client can have ended this connection.
+    const ended = request.isClosed();
+    // A client that ignored the cancel still waits. With the whole answer it comes to an end, and the case fails.
+    if (!ended) request.release();
+    const outcome = await pending;
+    assert.ok(ended, "the client must close the connection of a cancelled request");
+    checkOutcome(outcome, tc, result);
   } else {
     checkOutcome(await ask(), tc, result);
   }
