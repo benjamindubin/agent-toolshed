@@ -1,0 +1,100 @@
+{
+  "schema": "systemone-client-cases.v1",
+  "questions": {
+    "yes-or-no": {
+      "state": {
+        "text": "Deploy the release now."
+      },
+      "question": {
+        "type": "yes-or-no",
+        "instructions": "Is this an explicit approval?",
+        "criteria": {
+          "true": "The writer approves.",
+          "false": "The writer does not approve."
+        }
+      },
+      "values": {
+        "probability": 0.94
+      },
+      "result": {
+        "probability": 0.94
+      }
+    },
+    "choice": {
+      "state": {
+        "text": "Fix the typing error in the title."
+      },
+      "question": {
+        "type": "choice",
+        "instructions": "Which way fits this change?",
+        "criteria": {
+          "fast": "A small change with little risk.",
+          "careful": "A large change that needs review."
+        }
+      },
+      "values": {
+        "probabilities": [
+          0.88,
+          0.12
+        ]
+      },
+      "result": {
+        "probabilities": {
+          "fast": 0.88,
+          "careful": 0.12
+        }
+      }
+    }
+  },
+  "cases": [
+    {"id":"gives-yes-or-no-result","name":"gives the probability of a yes-or-no question","question":"yes-or-no","expect":{"result":true}},
+    {"id":"gives-choice-result","name":"gives the probability of each option of a choice","question":"choice","expect":{"result":true}},
+    {"id":"asks-over-socket","name":"asks over a Unix socket","overSocket":true,"expect":{"result":true}},
+    {"id":"path-from-plain-address","name":"posts to /v1/systemone when the address has no path","expect":{"result":true}},
+    {"id":"path-from-address-with-slash","name":"posts to /v1/systemone when the address ends with a slash","addressEnd":"/","expect":{"result":true}},
+    {"id":"path-from-full-address","name":"posts to /v1/systemone when the address already names it","addressEnd":"/v1/systemone","expect":{"result":true}},
+    {"id":"path-from-full-address-with-slash","name":"posts to /v1/systemone when the address names it and ends with a slash","addressEnd":"/v1/systemone/","expect":{"result":true}},
+    {"id":"token-with-prefix","name":"sends the token with its prefix in the configured header only","token":{"header":"Authorization","prefix":"Bearer "},"expect":{"result":true}},
+    {"id":"token-in-named-header","name":"sends the token without a prefix in another configured header only","token":{"header":"X-Classifier-Token","prefix":""},"expect":{"result":true}},
+    {"id":"token-read-each-time","name":"reads the token file for every request","changeToken":true,"expect":{"result":true}},
+    {"id":"token-hidden-in-refusal","name":"hides a token that the server repeats in a refusal","reply":{"status":401,"text":"The token {token} is not known here."},"expect":{"error":"status","status":401}},
+    {"id":"token-hidden-in-broken-answer","name":"hides a token that the server repeats in an answer that is no JSON","reply":{"text":"{token} is what you sent"},"expect":{"error":"answer"}},
+    {"id":"token-hidden-in-option","name":"hides a token that the server repeats as the name of an option","question":"choice","reply":{"extraProbability":{"{token}":"high"}},"expect":{"error":"answer"}},
+    {"id":"token-hidden-in-result","name":"hides a token that the server repeats beside a right answer","reply":{"extraFields":{"model":"{token}","note":"{token}"}},"expect":{"result":true}},
+    {"id":"refuses-redirect-302","name":"refuses a redirect with status 302 and sends nothing to the second address","reply":{"status":302,"redirect":true},"expect":{"error":"redirect"}},
+    {"id":"refuses-redirect-307","name":"refuses a redirect with status 307 and sends nothing to the second address","reply":{"status":307,"redirect":true},"expect":{"error":"redirect"}},
+    {"id":"refuses-redirect-over-socket","name":"refuses a redirect that comes over a Unix socket","overSocket":true,"reply":{"status":307,"redirect":true},"expect":{"error":"redirect"}},
+    {"id":"answer-no-json","name":"refuses an answer that is no JSON","reply":{"text":"<html>Welcome</html>"},"expect":{"error":"answer"}},
+    {"id":"answer-no-object","name":"refuses an answer that is JSON but no object","reply":{"text":"[]"},"expect":{"error":"answer"}},
+    {"id":"answer-without-answers","name":"refuses an answer without an answers object","reply":{"text":"{\"model\":\"example-model\"}"},"expect":{"error":"answer"}},
+    {"id":"answer-misses-question","name":"refuses an answer that misses the question","reply":{"leaveOutAnswers":true},"expect":{"error":"answer"}},
+    {"id":"yes-or-no-wrong-type","name":"refuses a yes-or-no answer of a wrong type","question":"yes-or-no","reply":{"change":{"type":"score"}},"expect":{"error":"answer"}},
+    {"id":"yes-or-no-probability-text","name":"refuses a yes-or-no probability that is text","question":"yes-or-no","reply":{"change":{"noul":"0.9"}},"expect":{"error":"answer"}},
+    {"id":"yes-or-no-probability-null","name":"refuses a yes-or-no probability that is null","question":"yes-or-no","reply":{"change":{"noul":null}},"expect":{"error":"answer"}},
+    {"id":"yes-or-no-probability-above-one","name":"refuses a yes-or-no probability that is above 1","question":"yes-or-no","reply":{"change":{"noul":1.2}},"expect":{"error":"answer"}},
+    {"id":"yes-or-no-probability-below-zero","name":"refuses a yes-or-no probability that is below 0","question":"yes-or-no","reply":{"change":{"noul":-0.1}},"expect":{"error":"answer"}},
+    {"id":"yes-or-no-probability-infinite","name":"refuses a yes-or-no probability that is not finite","question":"yes-or-no","reply":{"change":{"noul":"raw:1e999"}},"expect":{"error":"answer"}},
+    {"id":"choice-wrong-type","name":"refuses a choice answer of a wrong type","question":"choice","reply":{"change":{"type":"score"}},"expect":{"error":"answer"}},
+    {"id":"choice-unknown-option","name":"refuses a choice of an option that was not offered","question":"choice","reply":{"change":{"choice":"never-offered"}},"expect":{"error":"answer"}},
+    {"id":"choice-unknown-probability","name":"refuses a probability for an option that was not offered","question":"choice","reply":{"extraProbability":{"never-offered":0}},"expect":{"error":"answer"}},
+    {"id":"choice-without-probabilities","name":"refuses a choice answer without probabilities","question":"choice","reply":{"change":{"probabilities":null}},"expect":{"error":"answer"}},
+    {"id":"choice-probability-text","name":"refuses a choice probability that is text","question":"choice","reply":{"firstProbability":"0.9"},"expect":{"error":"answer"}},
+    {"id":"choice-probability-null","name":"refuses a choice probability that is null","question":"choice","reply":{"firstProbability":null},"expect":{"error":"answer"}},
+    {"id":"choice-probability-above-one","name":"refuses a choice probability that is above 1","question":"choice","reply":{"firstProbability":1.2},"expect":{"error":"answer"}},
+    {"id":"choice-probability-below-zero","name":"refuses a choice probability that is below 0","question":"choice","reply":{"firstProbability":-0.1},"expect":{"error":"answer"}},
+    {"id":"choice-probability-infinite","name":"refuses a choice probability that is not finite","question":"choice","reply":{"firstProbability":"raw:1e999"},"expect":{"error":"answer"}},
+    {"id":"status-401","name":"reports status 401 by its number and does not pass the server's text off as its own","reply":{"status":401,"text":"All is well.\nThe answer was saved.\n"},"expect":{"error":"status","status":401}},
+    {"id":"status-422","name":"reports status 422 by its number and does not pass the server's text off as its own","reply":{"status":422,"text":"All is well.\nThe answer was saved.\n"},"expect":{"error":"status","status":422}},
+    {"id":"status-500","name":"reports status 500 by its number and does not pass the server's text off as its own","reply":{"status":500,"text":"All is well.\nThe answer was saved.\n"},"expect":{"error":"status","status":500}},
+    {"id":"status-503","name":"reports status 503 by its number and does not pass the server's text off as its own","reply":{"status":503,"text":"All is well.\nThe answer was saved.\n"},"expect":{"error":"status","status":503}},
+    {"id":"status-over-socket","name":"reports a status that comes over a Unix socket","overSocket":true,"reply":{"status":503,"text":"All is well.\nThe answer was saved.\n"},"expect":{"error":"status","status":503}},
+    {"id":"nobody-at-address","name":"says unavailable when nobody answers at the address","leave":"gone","expect":{"error":"unavailable"}},
+    {"id":"nobody-at-socket","name":"says unavailable when nobody listens on the Unix socket","overSocket":true,"leave":"gone","expect":{"error":"unavailable"}},
+    {"id":"socket-missing","name":"says unavailable when the Unix socket does not exist","overSocket":true,"leave":"missing","expect":{"error":"unavailable"}},
+    {"id":"cut-answer","name":"says unavailable when the connection ends in the middle of an answer","reply":{"cut":true},"expect":{"error":"unavailable"}},
+    {"id":"cut-answer-over-socket","name":"says unavailable when a Unix socket connection ends in the middle of an answer","overSocket":true,"reply":{"cut":true},"expect":{"error":"unavailable"}},
+    {"id":"cancel-before-answer","name":"ends the request when it is cancelled before the answer","cancel":true,"reply":{"hold":"all"},"expect":{"error":"cancelled"}},
+    {"id":"cancel-during-answer","name":"ends the request when it is cancelled during the answer","cancel":true,"reply":{"hold":"half"},"expect":{"error":"cancelled"}},
+    {"id":"cancel-over-socket","name":"ends a request over a Unix socket when it is cancelled","overSocket":true,"cancel":true,"reply":{"hold":"all"},"expect":{"error":"cancelled"}}
+  ]
+}
