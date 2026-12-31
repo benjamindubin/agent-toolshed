@@ -74,7 +74,7 @@ Setup keeps the answer in `$XDG_STATE_HOME/toolshed/setup-check.json`, or `~/.lo
 
 ## Catalog settings
 
-There is no default config or catalog path. Pass `--config FILE` to build or check. Only `check --installed` works without it: it takes the `config.json` beside the catalog that the `catalog` setting names. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. Neither do `find`, `show`, and `sources` when installed packages offer [entries](reference.md#package-entries). The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
+There is no default config or catalog path. Pass `--config FILE` to build or check. Without a config, `check --installed` takes the `config.json` beside the catalog that the `catalog` setting names, and `check --catalog FILE --questions` needs none. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. Neither do `find`, `show`, and `sources` when installed packages offer [entries](reference.md#package-entries). The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
 
 The default build format is JSON. Set `--format markdown` to change it for a build or comparison. Build writes to standard output unless you give it `--output FILE`. A comparison needs the format used to build the file.
 
