@@ -32,7 +32,7 @@ When you have started Pi at least once, `script/setup` asks in a terminal whethe
 
 Either answer adds this clone to Pi's packages. A yes also adds `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`, and a no takes that out again if setup added it. The answer is `hideTools` in `pi.json`, beside the [search settings](#search-settings). If you close the question, nothing changes. `script/setup --uninstall` takes out all that setup added to Pi, with the answer.
 
-`script/setup --hide-tools on` and `--hide-tools off` answer without the question. As the first setup, they also install the command and the skill. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. If there is none, it adds the finder and hides nothing. Changes apply to new sessions.
+`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Without the command of this clone, they do the whole setup. If you chose another place with `--prefix` and it is not on your `PATH`, give the same `--prefix` here. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. If there is none, it adds the finder and hides nothing. Changes apply to new sessions.
 
 | Key           | Default | Meaning                                                                                                                                                                                                                                                                                                          |
 | ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,9 +56,9 @@ With a [classifier](#search-settings), a search sends it the job, and the name a
 
 A home made from [home-repo-template](../README.md#works-well-with) shows a startup report. Toolshed can add a check to it that tells you when a program you installed is missing from your catalog. The [reference](reference.md#installed-programs) says what it looks at and how to leave a program out.
 
-`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. Each later setup asks again with your earlier answer as the default.
+`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. `on` needs the installed command. Each later setup asks again with your earlier answer as the default.
 
-A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. If you changed the item since, it stays, and setup says so. The check says nothing when every program has an entry or is left out, or when Toolshed is not installed.
+A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. If you changed the item since, it stays, and setup says so, also when it still looks at an earlier catalog. The check says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
 
 Setup keeps the answer in `$XDG_STATE_HOME/toolshed/setup-check.json`, or `~/.local/state/toolshed/setup-check.json` when XDG is not set. An uninstall removes it.
 

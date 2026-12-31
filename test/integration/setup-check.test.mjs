@@ -64,10 +64,11 @@ async function person(
     file,
     asked,
     read: () => JSON.parse(readFileSync(file, "utf8")),
-    /** @param {string[]} args @param {string} [reply] */
-    setup: (args, reply) =>
+    /** @param {string[]} args @param {string} [reply] @param {string} [path] */
+    setup: (args, reply, path = "") =>
       runSetup(args, {
         home,
+        path,
         say: () => {},
         ...(reply === undefined
           ? {}
@@ -116,8 +117,8 @@ test("a yes adds one check that finds an unlisted program, and is quiet otherwis
   const missing = runs(one.repo, command, one.home, path);
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /notes is installed/);
-  // Without Toolshed there is nothing to say.
-  assert.equal(runs(one.repo, command, one.home, "/usr/bin:/bin").status, 0);
+  // Without Toolshed it must not look as if nothing was missing.
+  assert.notEqual(runs(one.repo, command, one.home, "/usr/bin:/bin").status, 0);
 });
 
 test("setup asks only where a catalog leads to a home with the startup report", async (t) => {
@@ -155,8 +156,21 @@ test("without a person to ask, setup says nothing until there is an answer", asy
   assert.deepEqual(one.read(), START);
 });
 
+test("--startup-check on promises nothing when this Toolshed's command is not installed", async (t) => {
+  const one = await person(t);
+  const link = join(one.home, ".local/bin/toolshed");
+  const without = await one.setup(["--startup-check", "on"]);
+  assert.equal(without.status, 2);
+  assert.match(String(without.stderr), /toolshed command.*script\/setup/);
+  mkdirSync(join(link, ".."), { recursive: true });
+  symlinkSync("/usr/bin/true", link);
+  assert.equal((await one.setup(["--startup-check", "on"])).status, 2);
+  assert.deepEqual(one.read(), START);
+});
+
 test("--startup-check on and off answer without the question", async (t) => {
   const one = await person(t, { checks: { ...START, checks: [OWN] } });
+  await one.setup([]);
   assert.equal((await one.setup(["--startup-check", "on"])).status, 0);
   assert.equal(one.read().checks.length, 2);
   assert.equal((await one.setup(["--startup-check", "on"])).status, 0);
@@ -166,6 +180,7 @@ test("--startup-check on and off answer without the question", async (t) => {
   assert.equal((await one.setup(["--startup-check", "maybe"])).status, 2);
 
   const bare = await person(t, { report: false });
+  await bare.setup([]);
   const none = await bare.setup(["--startup-check", "on"]);
   assert.equal(none.status, 2);
   assert.match(String(none.stderr), /home-repo-template/);
@@ -173,7 +188,7 @@ test("--startup-check on and off answer without the question", async (t) => {
 
 test("a check that the person changed stays, and setup says so", async (t) => {
   const one = await person(t);
-  await one.setup(["--startup-check", "on"]);
+  await one.setup([], "y");
   const changed = one.read();
   changed.checks[0].name = "My programs";
   save(one.file, changed);
@@ -238,10 +253,42 @@ test("the startup check follows the person to another catalog", async (t) => {
   save(join(one.home, ".config/toolshed/settings.json"), {
     catalog: join(one.repo, "toolshed/catalog.json"),
   });
-  await one.setup(["--startup-check", "on"]);
+  for (const args of [["--startup-check", "on"], ["--check"]]) {
+    const { status, stderr } = await one.setup(args);
+    assert.equal(status, 2);
+    assert.match(String(stderr), /new\/config\.json.*toolshed\/config\.json/);
+  }
   assert.deepEqual(one.read().checks, checks);
+  // Setup as a whole still goes to its end, and says the same.
+  const whole = await one.setup([]);
+  assert.equal(whole.status, 0);
+  assert.match(String(whole.stdout), /new\/config\.json/);
   await one.setup(["--uninstall"]);
   assert.deepEqual(one.read().checks, checks);
+});
+
+test("setup says when the startup report will not find the command", async (t) => {
+  const one = await person(t);
+  const bin = join(one.home, ".local/bin");
+  assert.doesNotMatch(String((await one.setup([], "n")).stdout), /PATH/);
+  for (const [args, reply] of /** @type {const} */ ([
+    [[], "y"],
+    [["--startup-check", "on"], undefined],
+    [["--check"], undefined],
+  ])) {
+    const without = await one.setup([...args], reply);
+    assert.equal(without.status, 0, without.stderr);
+    assert.match(String(without.stdout), /\.local\/bin.* PATH/);
+    const { stdout } = await one.setup([...args], reply, `/usr/bin:${bin}`);
+    assert.doesNotMatch(String(stdout), /PATH/);
+  }
+  // The report runs the first one, so another program before ours counts as not found.
+  const other = join(one.home, "other");
+  mkdirSync(other);
+  symlinkSync("/usr/bin/true", join(other, "toolshed"));
+  const path = `${other}:${bin}`;
+  const hidden = await one.setup(["--startup-check", "on"], undefined, path);
+  assert.match(String(hidden.stdout), /before any other toolshed/);
 });
 
 test("setup --check says when a wanted check is missing", async (t) => {

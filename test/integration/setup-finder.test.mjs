@@ -9,6 +9,7 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -95,12 +96,14 @@ async function person(
     file,
     settings: () => json(file),
     answer: () => json(join(home, ".config/toolshed/pi.json")),
-    /** Runs setup. With replies, a person sits at the terminal. @param {string[]} args @param {string[]} [replies] */
-    async setup(args = [], replies) {
+    /** Runs setup. With replies, a person sits at the terminal. @param {string[]} args @param {string[]} [replies]
+     * @param {{path?: string}} [more] */
+    async setup(args = [], replies, { path = "" } = {}) {
       /** @type {string[]} */
       const said = [];
       const result = await runSetup(args, {
         home,
+        path,
         say: (text) => said.push(text),
         ...(replies
           ? {
@@ -231,6 +234,68 @@ for (const [answer, says] of /** @type {const} */ ([
     assert.equal(me.answer().hideTools, answer === "on");
     assert.equal((await me.setup(["--check"])).status, 0);
   });
+
+for (const [before, steps, skill] of /** @type {const} */ ([
+  ["a no to the skill", [["--skills", "off"]], false],
+  ["a yes to the skill", [["--skills", "on"]], true],
+  ["an uninstall", [[], ["--skills", "off"], ["--uninstall"]], false],
+]))
+  test(`--hide-tools on after only ${before} installs the command too`, {
+    skip,
+  }, async (t) => {
+    const me = await person(t);
+    for (const step of steps) await me.setup([...step]);
+    const { status, said } = await me.setup(["--hide-tools", "on"]);
+    assert.equal(status, 0, said);
+    assert.ok(existsSync(join(me.home, ".local/bin/toolshed")));
+    const link = join(me.home, ".pi/agent/skills/toolshed-authoring");
+    assert.equal(existsSync(link), skill);
+    assert.equal((await me.setup(["--check"])).status, 0);
+  });
+
+test("--hide-tools on brings Pi the skill when Toolshed was there before Pi", {
+  skip,
+}, async (t) => {
+  const me = await person(t);
+  rmSync(join(me.home, ".pi"), { recursive: true });
+  await me.setup();
+  assert.equal((await me.setup(["--hide-tools", "on"])).status, 0);
+  assert.ok(existsSync(join(me.home, ".pi/agent/skills/toolshed-authoring")));
+  assert.equal((await me.setup(["--check"])).status, 0);
+});
+
+test("--hide-tools leaves another program called toolshed alone, says so, and works with --prefix", {
+  skip,
+}, async (t) => {
+  const me = await person(t);
+  const link = join(me.home, ".local/bin/toolshed");
+  mkdirSync(dirname(link), { recursive: true });
+  symlinkSync("/usr/bin/true", link);
+  const { status, said } = await me.setup(["--hide-tools", "on"]);
+  assert.equal(status, 2);
+  assert.match(said, /belongs to another installation/);
+  assert.equal(me.answer(), null);
+  assert.equal(me.settings(), null);
+  const prefix = ["--prefix", join(me.home, "tools")];
+  const own = await me.setup(["--hide-tools", "on", ...prefix]);
+  assert.equal(own.status, 0, own.said);
+  assert.equal(readlinkSync(link), "/usr/bin/true");
+  assert.equal((await me.setup(["--check", ...prefix])).status, 0);
+});
+
+test("--hide-tools adds no second command when this one is on the PATH", {
+  skip,
+}, async (t) => {
+  const me = await person(t);
+  const prefix = join(me.home, "tools");
+  await me.setup(["--prefix", prefix]);
+  const { status } = await me.setup(["--hide-tools", "on"], undefined, {
+    path: join(prefix, "bin"),
+  });
+  assert.equal(status, 0);
+  assert.equal(me.answer().hideTools, true);
+  assert.ok(!existsSync(join(me.home, ".local/bin/toolshed")));
+});
 
 test("without the skill, setup does not send the person to it", {
   skip,
@@ -552,6 +617,8 @@ test("--hide-tools off as the first setup keeps the answer when Pi is not there"
   assert.equal(status, 0, said);
   assert.equal(me.answer()?.hideTools, false);
   assert.ok(existsSync(join(me.home, ".local/bin/toolshed")));
+  assert.match(said, /Pi was not found/);
+  assert.doesNotMatch(said, /find_tool is in Pi/);
 });
 
 test("an uninstall works without the command's link", { skip }, async (t) => {
@@ -723,6 +790,6 @@ test("without Pi setup says nothing about hiding, and the flag says what is miss
   ])
     assert.match(
       (await me.setup(args)).said,
-      /--hide-tools takes on or off, and no other option/,
+      /--hide-tools takes on or off, and no other option than --prefix/,
     );
 });

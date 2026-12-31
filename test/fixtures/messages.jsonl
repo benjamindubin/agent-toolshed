@@ -64,7 +64,7 @@
 {"key":"grants.error.unreadable","kind":"error","text":"toolshed: Could not read the run grants file.","file":"lib/messages.mjs"}
 {"key":"grants.error.invalid","kind":"error","text":"toolshed: Invalid run grants file.","file":"lib/messages.mjs"}
 {"key":"setup.error.missing-node","kind":"error","text":"setup: Node 22 or later is required","file":"script/setup"}
-{"key":"setup.usage","kind":"usage","text":"Usage: script/setup [--prefix DIR] [--check | --uninstall]\n       [--classifier-relay FILE --classifier-model NAME]\n       script/setup --skills on | --skills off\n       script/setup --hide-tools on | --hide-tools off\n       script/setup --startup-check on | --startup-check off\nDefault prefix: $HOME/.local","file":"lib/setup.mjs"}
+{"key":"setup.usage","kind":"usage","text":"Usage: script/setup [--prefix DIR] [--check | --uninstall]\n       [--classifier-relay FILE --classifier-model NAME]\n       script/setup --skills on | --skills off\n       script/setup --hide-tools on | --hide-tools off [--prefix DIR]\n       script/setup --startup-check on | --startup-check off\nDefault prefix: $HOME/.local","file":"lib/setup.mjs"}
 {"key":"setup.error.missing","kind":"error","text":"setup: Missing /example/prefix/bin/toolshed. Run script/setup with the same prefix.","file":"lib/setup.mjs"}
 {"key":"setup.installed","kind":"setup","text":"Installed: /example/prefix/bin/toolshed\nSetup found no folder of Pi or Claude Code, so it added no skill. Start Pi or Claude Code once, then run script/setup again.\nThe search goes by words, so it can name a tool that does not fit. A classifier finds the right one more often, and says when none fits. How to add one: docs/settings.md#connect-a-classifier","file":"lib/setup.mjs"}
 {"key":"setup.check.installed","kind":"check","text":"Installed: /example/prefix/bin/toolshed\nSetup found no folder of Pi or Claude Code, so it added no skill. Start Pi or Claude Code once, then run script/setup again.","file":"lib/setup.mjs"}
@@ -123,6 +123,7 @@
 {"key":"setup.finder.no-reply","kind":"setup","text":"No answer, so nothing changed in Pi.","file":"lib/messages.mjs"}
 {"key":"setup.finder.removed-rest","kind":"setup","text":"No command link from this clone at /example/bin/toolshed. Removed what setup added: its entries in Pi, the skill's links and unchanged search settings, as far as there were any.","file":"lib/messages.mjs"}
 {"key":"setup.finder.off","kind":"setup","text":"Hiding is off. Every tool is in view, and find_tool is in Pi all the same. Start a new Pi session to use it. Hide the tools with script/setup --hide-tools on, or take find_tool out with script/setup --uninstall.","file":"lib/messages.mjs"}
+{"key":"setup.finder.off-no-pi","kind":"setup","text":"Hiding is off. Pi was not found, so find_tool is not in it. After you install Pi, run script/setup to add it.","file":"lib/messages.mjs"}
 {"key":"setup.finder.absent","kind":"check","text":"find_tool in Pi: off. Add it with script/setup.","file":"lib/messages.mjs"}
 {"key":"setup.finder.is-on","kind":"check","text":"find_tool in Pi: on. Hiding tools: on. Catalog: /example/catalog.json. Search: with a classifier.","file":"lib/messages.mjs"}
 {"key":"setup.finder.unasked","kind":"setup","text":"find_tool is in Pi from the next session on, and every tool is still in view. Toolshed can also hide your tools, so that a session starts smaller. Run script/setup in a terminal to see what that saves, or turn it on with script/setup --hide-tools on.","file":"lib/messages.mjs"}
@@ -130,7 +131,7 @@
 {"key":"setup.finder.no-pi","kind":"error","text":"Pi was not found. Install it, then run script/setup again.","file":"lib/messages.mjs"}
 {"key":"setup.finder.pi-failed","kind":"error","text":"Pi could not change its packages. disk full","file":"lib/messages.mjs"}
 {"key":"setup.finder.file","kind":"error","text":"/example/settings.json cannot be read as settings. Correct it, then run setup again.","file":"lib/messages.mjs"}
-{"key":"setup.finder.flag","kind":"error","text":"--hide-tools takes on or off, and no other option","file":"lib/messages.mjs"}
+{"key":"setup.finder.flag","kind":"error","text":"--hide-tools takes on or off, and no other option than --prefix","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.name","kind":"card-body","text":"Toolshed's check of installed programs","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.found","kind":"card-body","text":"Some programs you installed are missing from Toolshed's catalog. Ask Pi to add them or leave them out.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.question","kind":"question","text":"Your home has a startup report. Should it also tell you when a program you installed is missing from your catalog? [y/N]","file":"lib/messages.mjs"}
@@ -143,6 +144,9 @@
 {"key":"setup.startup-check.no-home","kind":"error","text":"The startup check needs a home made from home-repo-template, with a catalog in it, its config.json beside the catalog, and that catalog named in Toolshed's settings.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.missing","kind":"error","text":"You asked for the startup check, but your home does not have it. Run script/setup --startup-check on to add it, or off to stop asking for it.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.stale","kind":"error","text":"The startup check looks at another catalog than the one in Toolshed's settings. Run script/setup --startup-check on to correct it.","file":"lib/messages.mjs"}
+{"key":"setup.startup-check.no-command","kind":"error","text":"The startup check runs the toolshed command, and the one of this folder is not installed. Run script/setup first. If you use --prefix, its bin folder has to be on your PATH.","file":"lib/messages.mjs"}
+{"key":"setup.startup-check.not-on-path","kind":"warning","text":"The startup report does not find this toolshed command. Put /example/bin on your PATH, before any other toolshed.","file":"lib/messages.mjs"}
+{"key":"setup.startup-check.elsewhere","kind":"error","text":"You changed the startup check in /example/checks.json, so setup leaves it as it is. It still looks at old/config.json. Change that there to new/config.json.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.flag","kind":"error","text":"--startup-check takes on or off, and no other option","file":"lib/messages.mjs"}
 {"key":"cli.check.installed.needs-config","kind":"error","text":"--installed requires --config","file":"lib/messages.mjs"}
 {"key":"cli.check.installed.not-listed","kind":"check","text":"notes (a, b) is installed, and no entry tells agents about it.","file":"lib/messages.mjs"}

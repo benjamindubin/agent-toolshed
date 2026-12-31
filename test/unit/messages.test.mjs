@@ -1134,6 +1134,7 @@ async function buildRows(t) {
       messages.setupRemovedRest("/example/bin/toolshed"),
     ],
     ["off", "setup", messages.setupFinderOff],
+    ["off-no-pi", "setup", messages.setupFinderOffNoPi],
     ["absent", "check", messages.setupFinderAbsent],
     [
       "is-on",
@@ -1172,6 +1173,17 @@ async function buildRows(t) {
     ["no-home", "error", messages.startupCheckNoHome],
     ["missing", "error", messages.startupCheckMissing],
     ["stale", "error", messages.startupCheckStale],
+    ["no-command", "error", messages.startupCheckNoCommand],
+    ["not-on-path", "warning", messages.startupCheckNotOnPath("/example/bin")],
+    [
+      "elsewhere",
+      "error",
+      messages.startupCheckElsewhere(
+        "/example/checks.json",
+        "old/config.json",
+        "new/config.json",
+      ),
+    ],
     ["flag", "error", messages.startupCheckFlag],
   ]))
     record(`setup.startup-check.${key}`, kind, text, "lib/messages.mjs");
