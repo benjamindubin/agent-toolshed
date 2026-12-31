@@ -56,7 +56,7 @@ In this example, `ask` of your client gives a number for a yes-or-no question. F
 | `socketPath` | The Unix socket. Present only for a socket case. |
 | `model` | The model name to send. |
 | `token` | `file`, `value`, `header` and `prefix`. The file has mode `0600`. |
-| `folder` | A folder for settings files. It already holds the token file. It is deleted after the case. |
+| `folder` | A folder for settings files. It already holds the token file. It is deleted after the case, once `close` has ended. |
 
 `connect` returns an object with `ask`, and with `close` if your client has something to close. Build your client once, in `connect`, if your program keeps it for several requests. Only then can the cases see whether it keeps an old token.
 
@@ -80,9 +80,13 @@ If your program prints something, add it as `output`. The cases search it for th
 | `unavailable` | Nobody answered, or the connection ended too early. |
 | `cancelled` | The signal ended the request. |
 
-The cancel cases send other requests through the same client while the first one is open. When such a request has ended, the client has also handled what came before it: the first half of the answer, or the cancel. A client that takes only one request at a time cannot pass the two `cancel-during-answer` cases, so name them in `cannot`.
+The two `cancel-during-answer` cases send another request through the same client while the first one is open. When it has ended, the client has also handled the first half of the first answer. After the cancel, every cancel case sends one more request. A client that takes one request at a time cannot pass the first two, and a client with one connection for its whole life cannot pass any cancel case. Name these in `cannot`.
 
-The cancel must close the connection of its request. The server holds back the rest of the answer until it has looked, so a client that reads on and only reports a cancel fails.
+The cancel must close the connection of its request before the client reports the cancel. The test looks after a request of its own and before the client asks again. The server never sends the rest of the answer. A client that ignores the cancel keeps its case running until the time limit of your test runner ends it, so run the cases with one, such as `node --test --test-timeout=60000`.
+
+The cases do not judge how soon a client cancels. A client that waits before it closes the connection still passes, if it reports the cancel only after that and before your test runner's time limit. If the delay matters to your program, test it in your own repository.
+
+If your client has a timeout of its own, set it in the adapter to more than your test runner's time limit. Otherwise a client that ignores the cancel can end at its own timeout, report a cancel and pass.
 
 Take the kind from what your client reports. If your client cannot tell two kinds apart, correct the client, not the adapter.
 
