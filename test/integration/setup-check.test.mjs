@@ -175,7 +175,7 @@ test("--startup-check on is done for any Toolshed, and warns when the report wil
   const other = join(one.home, "other checkout");
   save(join(other, "package.json"), { name: "agent-toolshed" });
   mkdirSync(join(other, "bin"));
-  writeFileSync(join(other, "bin/toolshed"), "#!/bin/sh\n");
+  writeFileSync(join(other, "bin/toolshed"), "#!/bin/sh\n", { mode: 0o755 });
   rmSync(link);
   symlinkSync(join(other, "bin/toolshed"), link);
   assert.doesNotMatch(String((await on()).stdout), /PATH/);
@@ -374,4 +374,30 @@ test("the usage names --startup-check", async () => {
     encoding: "utf8",
   });
   assert.match(usage.stdout, /--startup-check on \| --startup-check off/);
+});
+
+test("the warning is about the toolshed that the report would run, not one that cannot run", async (t) => {
+  const one = await person(t);
+  const bin = join(one.home, ".local/bin");
+  const other = join(one.home, "other");
+  // A plain file from a Toolshed, and a folder. A shell passes over both.
+  save(join(one.home, "package.json"), { name: "agent-toolshed" });
+  mkdirSync(other);
+  writeFileSync(join(other, "toolshed"), "#!/bin/sh\n");
+  const folder = join(one.home, "folder");
+  mkdirSync(join(folder, "toolshed"), { recursive: true });
+  assert.equal((await one.setup([], "y")).status, 0);
+  const said = async (/** @type {string[]} */ ...path) =>
+    String((await one.setup(["--check"], undefined, path.join(":"))).stdout);
+  assert.doesNotMatch(await said(other, folder, bin), /PATH/);
+  assert.match(await said(other), /does not find.*PATH/);
+  assert.match(await said(folder), /does not find.*PATH/);
+});
+
+test("the warning names the folder that --prefix chose", async (t) => {
+  const one = await person(t);
+  const prefix = join(one.home, "tools");
+  await one.setup(["--prefix", prefix], "n");
+  const { stdout } = await one.setup(["--startup-check", "on"]);
+  assert.ok(String(stdout).includes(`${join(prefix, "bin")} on your PATH`));
 });
