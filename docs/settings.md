@@ -4,7 +4,11 @@
 
 `script/setup` defaults to `$HOME/.local`. Set `--prefix DIR` to use another directory. Relative prefixes start at the working directory. Setup links `DIR/bin/toolshed` to the clone. Keep the clone in place and add `DIR/bin` to your path yourself, or run the command by path.
 
-Use the same prefix and clone for `--check` or `--uninstall`. Check reports a missing or conflicting link without writing. Uninstall leaves a file or a link to a different target alone. In other apps, setup makes two additions without asking: a link to Toolshed's [skill](#the-skill), and the [finder](#the-finder-for-pi) in Pi's packages. It hides tools only after your yes. An uninstall takes both additions out.
+Use the same prefix and clone for `--check`. Check reports a missing or conflicting link without writing.
+
+Setup remembers a place chosen with `--prefix` in `$XDG_STATE_HOME/toolshed/setup-links.json`, or `~/.local/state/toolshed/setup-links.json` when XDG is not set. `--uninstall` removes every link to its clone that is in this record, under the given prefix, or in `~/.local/bin`. It leaves a file or a link to a different target alone. When such a file is in the place you name, or in `~/.local/bin` when you name none, uninstall changes nothing. Then give the prefix you installed with.
+
+In other apps, setup makes two additions without asking: a link to Toolshed's [skill](#the-skill), and the [finder](#the-finder-for-pi) in Pi's packages. It hides tools only after your yes. An uninstall takes both additions out.
 
 A relay is a program that passes requests on to a classifier and adds the credential. A small file, its descriptor, says how to reach it. To use a relay you already have, pass `--classifier-relay FILE` with an absolute descriptor path and `--classifier-model NAME` with a model served by that relay. Setup creates the Toolshed search settings only if they do not exist. Repeat both options with `--check` to verify the settings, check an HTTP relay's credential file without contacting the relay, and test whether a local Unix socket accepts connections. Setup does not read the credential value.
 
@@ -34,7 +38,7 @@ When you have started Pi at least once, `script/setup` asks in a terminal whethe
 
 Either answer adds this clone to Pi's packages. A yes also adds `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`, and a no takes that out again if setup added it. The answer is `hideTools` in `pi.json`, beside the [search settings](#search-settings). If you close the question, nothing changes. `script/setup --uninstall` takes out all that setup added to Pi, with the answer.
 
-`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Without the command of this clone, they do the whole setup. If you chose another place with `--prefix` and it is not on your `PATH`, give the same `--prefix` here. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. If you have not answered before, it adds the finder and hides nothing. Changes apply to new sessions.
+`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Without the command of this clone, they do the whole setup. They also find a command that you put somewhere else with `--prefix`. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. If you have not answered before, it adds the finder and hides nothing. Changes apply to new sessions.
 
 | Key           | Default | Meaning                                                                                                                                                                                                                                                                                                          |
 | ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -58,7 +62,7 @@ With a [classifier](#search-settings), a search sends it the job, and the name a
 
 A home made from [home-repo-template](../README.md#works-well-with) shows a startup report. Toolshed can add a check to it that tells you when a program you installed is missing from your catalog. The [reference](reference.md#installed-programs) says what it looks at and how to leave a program out.
 
-`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. The report runs the first `toolshed` on your `PATH`. Setup says so when that is not Toolshed. Each later setup asks again with your earlier answer as the default.
+`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. The report runs the first `toolshed` on your `PATH` that can run. Setup warns you when there is none, or when it is another program. Each later setup asks again with your earlier answer as the default.
 
 A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. If you changed the item since, it stays, and setup says so, also when it still looks at an earlier catalog. The check says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
 

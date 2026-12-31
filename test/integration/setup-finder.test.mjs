@@ -297,6 +297,62 @@ test("--hide-tools adds no second command when this one is on the PATH", {
   assert.ok(!existsSync(join(me.home, ".local/bin/toolshed")));
 });
 
+test("--hide-tools finds the command that --prefix put outside the PATH, and an uninstall leaves no link", {
+  skip,
+}, async (t) => {
+  const me = await person(t);
+  const prefix = join(me.home, "tools");
+  const own = join(prefix, "bin/toolshed");
+  const usual = join(me.home, ".local/bin/toolshed");
+  const record = join(me.home, ".local/state/toolshed/setup-links.json");
+  const there = (/** @type {string} */ file) =>
+    lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+  for (const uninstall of [
+    ["--uninstall"],
+    ["--prefix", prefix, "--uninstall"],
+  ]) {
+    await me.setup(["--prefix", prefix]);
+    for (const answer of ["on", "off"]) {
+      const { status, said } = await me.setup(["--hide-tools", answer]);
+      assert.equal(status, 0, said);
+      assert.equal(there(usual), false);
+    }
+    // Two places, as an earlier setup left them.
+    await me.setup();
+    assert.ok(there(usual));
+    const gone = await me.setup(uninstall);
+    assert.equal(gone.status, 0, gone.said);
+    assert.ok(gone.said.includes(own) && gone.said.includes(usual), gone.said);
+    assert.equal(there(own) || there(usual) || there(record), false);
+  }
+});
+
+test("a record of links that cannot be read stops nothing, and an uninstall leaves the links of others", async (t) => {
+  const me = await person(t, { pi: "exit 1" });
+  const prefix = join(me.home, "tools");
+  const own = join(prefix, "bin/toolshed");
+  const record = join(me.home, ".local/state/toolshed/setup-links.json");
+  await me.setup(["--prefix", prefix]);
+  writeFileSync(record, "{ broken");
+  assert.equal((await me.setup(["--prefix", prefix])).status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).links, [own]);
+  writeFileSync(record, "{ broken");
+  assert.equal((await me.setup(["--prefix", prefix, "--uninstall"])).status, 0);
+  assert.equal(existsSync(record), false);
+
+  // Another checkout's command, which that checkout's own uninstall still has to find.
+  const theirs = join(me.home, "theirs/toolshed");
+  mkdirSync(dirname(theirs));
+  symlinkSync("/usr/bin/true", theirs);
+  mkdirSync(dirname(record), { recursive: true });
+  writeFileSync(record, JSON.stringify({ links: [theirs] }));
+  await me.setup(["--prefix", prefix]);
+  await me.setup(["--uninstall"]);
+  assert.equal(existsSync(own), false);
+  assert.equal(readlinkSync(theirs), "/usr/bin/true");
+  assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).links, [theirs]);
+});
+
 test("without the skill, setup does not send the person to it", {
   skip,
 }, async (t) => {

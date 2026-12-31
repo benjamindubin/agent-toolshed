@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- `script/setup --hide-tools` finds a command that you installed with `--prefix`, also when it is not on your `PATH`. Before, it made a second link in `~/.local/bin`.
+- `script/setup --uninstall` removes every link to its clone that setup made. Before, a second one could stay.
+- Setup's warning about the startup report looks at the first `toolshed` on your `PATH` that can run, and names the folder where yours is. Before, a file that cannot run could cause the warning or hide it.
+
 ## [1.2.1] - 2026-12-30
 
 - Pi starts when another extension already has a tool called `find_tool`. Before, Pi stopped at its start with `Tool "find_tool" conflicts`. Toolshed's finder now stays off beside the other one, hides nothing, and says so when a session starts.
