@@ -4,6 +4,7 @@
 // - A hidden tool stays active, and `codemode` calls it. Only its declaration leaves the request (`prepareLoadout`, under
 //   Tool Exposure in Pi's docs/extensions.md). What is hidden is always in the list that is searched.
 // - Without `codemode`, or when the catalog cannot be read, Pi shows what it would show without this extension.
+// - Another extension's `find_tool` stays the only one: this one then adds nothing and hides nothing.
 // - Off until the settings turn it on, and always off in a delegated run, whose grants decide its tools.
 // Settings: pi.json beside Toolshed's own settings. docs/settings.md explains each one.
 import { spawn } from "node:child_process";
@@ -248,6 +249,10 @@ export function staysInView(pi) {
   return new Set([...STAYS_IN_VIEW, NAME, ...asked, ...(more ?? [])]);
 }
 
+/** The file of the extension that a tool comes from. @param {Any} tool */
+export const sourceOf = (tool) =>
+  safeText(String(tool.sourceInfo?.path ?? "another extension"));
+
 /** @param {Any} pi */
 export default function findTool(pi) {
   if (process.env.PI_DELEGATED_RUN || process.env.PI_DELEGATED_RUN_FOLDER)
@@ -339,7 +344,7 @@ export default function findTool(pi) {
     };
   };
 
-  pi.registerTool({
+  const finder = {
     name: NAME,
     label: NAME,
     // Always declared to the model, also when codemode takes every other tool out of its view.
@@ -509,7 +514,7 @@ export default function findTool(pi) {
         ].join("\n"),
       );
     },
-  });
+  };
 
   /** Pi prepares the loadout again. */
   const again = () => pi.setActiveTools(pi.getActiveTools());
@@ -530,6 +535,15 @@ export default function findTool(pi) {
   pi.on(
     "session_start",
     async (/** @type {any} */ _event, /** @type {any} */ ctx) => {
+      // Not while Pi loads its extensions: Pi does not start when two of them then add a tool of one name.
+      const other = pi
+        .getAllTools()
+        .find((/** @type {Any} */ tool) => tool.name === NAME);
+      if (other) {
+        ctx.ui.notify(messages.finderNotAlone(sourceOf(other)), "warning");
+        return;
+      }
+      pi.registerTool(finder);
       // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view. No network is used.
       let broken = "";
       // A package file that cannot be used leaves the finder at work.

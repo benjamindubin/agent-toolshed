@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.1] - 2026-12-30
+
+- Pi starts when another extension already has a tool called `find_tool`. Before, Pi stopped at its start with `Tool "find_tool" conflicts`. Toolshed's finder now stays off beside the other one, hides nothing, and says so when a session starts.
+- Setup and `script/setup --check` look for another `find_tool` in your Pi and name the file it comes from. To look, they start your Pi for a moment. No model is asked.
+
 ## [1.2.0] - 2026-12-30
 
 - When no tool fits a job, `find` prints none and exits with status 1. Its message says so first and names the nearest entry without its call. `find_tool` answers the same way. Before, both gave that entry with its call.
