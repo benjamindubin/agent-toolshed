@@ -150,7 +150,7 @@ The test script names any missing system checker it skips. Set `CHECK_REQUIRE_AL
 
 ## Uninstall
 
-Run `script/setup --uninstall` from the clone that installed the command. It also finds a command that you installed with `--prefix DIR`. If it says that it left everything unchanged, supply the same option. If an agent added a catalog, a paragraph or a startup check for you, ask it to take Toolshed out again first. Uninstall tells you when your settings still name a catalog.
+Run `script/setup --uninstall` from the clone that installed the command. If you used `--prefix DIR`, supply the same option. Without it, uninstall finds the command only when setup has [recorded its place](docs/settings.md#install-prefix). If an agent added a catalog, a paragraph or a startup check for you, ask it to take Toolshed out again first. Uninstall tells you when your settings still name a catalog.
 
 Uninstall removes the command links to that clone, the skill's links, any unchanged search settings it created, and what setup added to Pi. It leaves your relay descriptor, credential, catalogs, inputs, other commands, your choice about the skill, and any search settings you created or edited. If you added the Pi package yourself, remove it with `pi remove` and the path of your clone.
 

@@ -6,7 +6,7 @@
 
 Use the same prefix and clone for `--check`. Check reports a missing or conflicting link without writing.
 
-Setup remembers a place chosen with `--prefix` in `$XDG_STATE_HOME/toolshed/setup-links.json`, or `~/.local/state/toolshed/setup-links.json` when XDG is not set. `--uninstall` removes every link to its clone that is in this record, under the given prefix, or in `~/.local/bin`. It leaves a file or a link to a different target alone. When such a file is in the place you name, or in `~/.local/bin` when you name none, uninstall changes nothing. Then give the prefix you installed with.
+Setup remembers a place chosen with `--prefix` in `$XDG_STATE_HOME/toolshed/setup-links.json`, or `~/.local/state/toolshed/setup-links.json` when XDG is not set. `--uninstall` removes every link to its clone that is in this record, under the given prefix, or in `~/.local/bin`. It leaves a file or a link to a different target alone. When such a file is in the place you name, or in `~/.local/bin` when you name none, uninstall changes nothing. Then give the prefix you installed with. Give it too when version 1.2.1 or earlier installed the command, or when setup could not write the record.
 
 In other apps, setup makes two additions without asking: a link to Toolshed's [skill](#the-skill), and the [finder](#the-finder-for-pi) in Pi's packages. It hides tools only after your yes. An uninstall takes both additions out.
 
@@ -38,7 +38,7 @@ When you have started Pi at least once, `script/setup` asks in a terminal whethe
 
 Either answer adds this clone to Pi's packages. A yes also adds `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`, and a no takes that out again if setup added it. The answer is `hideTools` in `pi.json`, beside the [search settings](#search-settings). If you close the question, nothing changes. `script/setup --uninstall` takes out all that setup added to Pi, with the answer.
 
-`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Without the command of this clone, they do the whole setup. They also find a command that you put somewhere else with `--prefix`. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. If you have not answered before, it adds the finder and hides nothing. Changes apply to new sessions.
+`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Without the command of this clone, they do the whole setup. They also find a command that you put somewhere else with `--prefix`, if it is on your `PATH` or [recorded](#install-prefix). Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. If you have not answered before, it adds the finder and hides nothing. Changes apply to new sessions.
 
 | Key           | Default | Meaning                                                                                                                                                                                                                                                                                                          |
 | ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

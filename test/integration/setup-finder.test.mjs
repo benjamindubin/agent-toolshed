@@ -289,6 +289,8 @@ test("--hide-tools adds no second command when this one is on the PATH", {
   const me = await person(t);
   const prefix = join(me.home, "tools");
   await me.setup(["--prefix", prefix]);
+  // As version 1.2.1 left it: only the PATH leads to the command.
+  rmSync(join(me.home, ".local/state/toolshed/setup-links.json"));
   const { status } = await me.setup(["--hide-tools", "on"], undefined, {
     path: join(prefix, "bin"),
   });
@@ -340,6 +342,13 @@ test("a record of links that cannot be read stops nothing, and an uninstall leav
   assert.equal((await me.setup(["--prefix", prefix, "--uninstall"])).status, 0);
   assert.equal(existsSync(record), false);
 
+  // A folder in its place, which cannot be read, written or removed as a file.
+  mkdirSync(record, { recursive: true });
+  assert.equal((await me.setup(["--prefix", prefix])).status, 0);
+  assert.equal((await me.setup(["--prefix", prefix, "--uninstall"])).status, 0);
+  assert.equal(existsSync(own), false);
+  rmSync(record, { recursive: true });
+
   // Another checkout's command, which that checkout's own uninstall still has to find.
   const theirs = join(me.home, "theirs/toolshed");
   mkdirSync(dirname(theirs));
@@ -351,6 +360,20 @@ test("a record of links that cannot be read stops nothing, and an uninstall leav
   assert.equal(existsSync(own), false);
   assert.equal(readlinkSync(theirs), "/usr/bin/true");
   assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).links, [theirs]);
+});
+
+test("a prefix that is another name of the usual place is one link", async (t) => {
+  const me = await person(t, { pi: "exit 1" });
+  const prefix = join(me.home, "alias");
+  mkdirSync(join(me.home, ".local"));
+  symlinkSync(join(me.home, ".local"), prefix);
+  await me.setup(["--prefix", prefix]);
+  await me.setup();
+  const gone = await me.setup(["--uninstall"]);
+  assert.equal(gone.status, 0, gone.said);
+  assert.equal(gone.said.match(/Removed /g)?.length, 1);
+  assert.equal(existsSync(join(me.home, ".local/bin/toolshed")), false);
+  assert.equal(existsSync(join(me.home, ".local/state/toolshed")), false);
 });
 
 test("without the skill, setup does not send the person to it", {
