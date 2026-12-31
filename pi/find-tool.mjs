@@ -253,6 +253,18 @@ export function staysInView(pi) {
 export const sourceOf = (tool) =>
   safeText(String(tool.sourceInfo?.path ?? "another extension"));
 
+/** Whether this session has turned the tool on or off at any time. Pi keeps both in its system messages.
+ * @param {any[]} branch @param {string} name */
+const knows = (branch, name) =>
+  branch.some(
+    ({ type, message }) =>
+      type === "message" &&
+      message.role === "system" &&
+      [...(message.toolsAdded ?? []), ...(message.toolsRemoved ?? [])].some(
+        (tool) => tool.name === name,
+      ),
+  );
+
 /** @param {Any} pi */
 export default function findTool(pi) {
   if (process.env.PI_DELEGATED_RUN || process.env.PI_DELEGATED_RUN_FOLDER)
@@ -543,7 +555,13 @@ export default function findTool(pi) {
         ctx.ui.notify(messages.finderNotAlone(sourceOf(other)), "warning");
         return;
       }
-      pi.registerTool(finder);
+      // Pi turns a late tool on, even when the person switched it off in this session. With defaultActive false, a finder
+      // that the session knows is turned on only when it was on there.
+      pi.registerTool(
+        knows(ctx.sessionManager.getBranch(), NAME)
+          ? { ...finder, defaultActive: false }
+          : finder,
+      );
       // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view. No network is used.
       let broken = "";
       // A package file that cannot be used leaves the finder at work.

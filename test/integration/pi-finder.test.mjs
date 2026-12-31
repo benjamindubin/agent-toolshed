@@ -66,7 +66,11 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
       live(pending.map((name) => ({ namespace: { name } }))),
   });
   const notify = (/** @type {string} */ text) => notices.push(live(text));
-  const start = () => on.session_start?.({}, { model: null, ui: { notify } });
+  const start = () =>
+    on.session_start?.(
+      {},
+      { model: null, ui: { notify }, sessionManager: { getBranch: () => [] } },
+    );
   return {
     dir,
     notices,
