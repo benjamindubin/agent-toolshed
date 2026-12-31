@@ -122,7 +122,7 @@ test("beside another find_tool, the finder adds and hides nothing, and says once
   const other = {
     ...tool("find_tool"),
     exposure: "direct",
-    sourceInfo: { path: "/home/me/their-finder.ts" },
+    sourceInfo: { path: "/opt/theirs/finder.ts" },
   };
   const pi = await load(t, { tools: [other] });
   await pi.start();
@@ -130,7 +130,7 @@ test("beside another find_tool, the finder adds and hides nothing, and says once
   assert.equal(pi.notices.length, 1);
   assert.match(
     pi.notices[0] ?? "",
-    /already has a find_tool, from \/home\/me\/their-finder\.ts\./,
+    /already has a find_tool, from \/opt\/theirs\/finder\.ts\./,
   );
 });
 
