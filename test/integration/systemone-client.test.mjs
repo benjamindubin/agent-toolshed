@@ -122,8 +122,8 @@ testSystemOneClient({
 });
 
 /** One request to a stand-in through a relay descriptor, and what the stand-in saw.
- * @param {import('node:test').TestContext} t @param {string} addressEnd */
-async function throughRelay(t, addressEnd) {
+ * @param {import('node:test').TestContext} t @param {string} addressEnd @param {Record<string, string>} [headers] */
+async function throughRelay(t, addressEnd, headers) {
   const folder = await tempDir(t);
   const server = await startServer({ values: { probabilities: [1] } });
   t.after(() => server.stop());
@@ -132,6 +132,7 @@ async function throughRelay(t, addressEnd) {
   const classifier = await relayClassifier(folder, "example-model", {
     url: `${server.address}${addressEnd}`,
     tokenFile,
+    headers,
   });
   const { keys, questions } = routeQuestion({
     instructions: "Which?",
@@ -149,6 +150,19 @@ test("toolshed find reads the token file of a relay for every request", async (t
   assert.deepEqual(
     requests.map((request) => request.headers["x-broker-token"]),
     ["first", "second"],
+  );
+});
+
+test("toolshed find names itself to a relay, unless the descriptor names the run", async (t) => {
+  const own = await throughRelay(t, "");
+  await own.send();
+  const named = await throughRelay(t, "", { "x-broker-run": "my-run" });
+  await named.send();
+  assert.deepEqual(
+    [...own.requests, ...named.requests].map(
+      (request) => request.headers["x-broker-run"],
+    ),
+    [`toolshed:${process.pid}`, "my-run"],
   );
 });
 
