@@ -364,16 +364,20 @@ test("a record of links that cannot be read stops nothing, and an uninstall leav
 
 test("a prefix that is another name of the usual place is one link", async (t) => {
   const me = await person(t, { pi: "exit 1" });
-  const prefix = join(me.home, "alias");
   mkdirSync(join(me.home, ".local"));
-  symlinkSync(join(me.home, ".local"), prefix);
-  await me.setup(["--prefix", prefix]);
-  await me.setup();
-  const gone = await me.setup(["--uninstall"]);
-  assert.equal(gone.status, 0, gone.said);
-  assert.equal(gone.said.match(/Removed /g)?.length, 1);
-  assert.equal(existsSync(join(me.home, ".local/bin/toolshed")), false);
-  assert.equal(existsSync(join(me.home, ".local/state/toolshed")), false);
+  symlinkSync(join(me.home, ".local"), join(me.home, "alias"));
+  // The second is another name only where upper and lower case are the same.
+  for (const name of ["alias", ".LOCAL"]) {
+    const prefix = join(me.home, name);
+    if (!existsSync(prefix)) continue;
+    await me.setup(["--prefix", prefix]);
+    await me.setup();
+    const gone = await me.setup(["--uninstall"]);
+    assert.equal(gone.status, 0, gone.said);
+    assert.equal(gone.said.match(/Removed /g)?.length, 1);
+    assert.equal(existsSync(join(me.home, ".local/bin/toolshed")), false);
+    assert.equal(existsSync(join(me.home, ".local/state/toolshed")), false);
+  }
 });
 
 test("without the skill, setup does not send the person to it", {
