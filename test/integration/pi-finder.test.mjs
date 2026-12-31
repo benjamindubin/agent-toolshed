@@ -23,8 +23,11 @@ const tool = (name, description = `Does ${name}.`) => ({
 
 /** Loads the finder into a stand-in for Pi.
  * @param {import("node:test").TestContext} t
- * @param {{tools?: any[], pending?: string[], settings?: object}} options */
-async function load(t, { tools = [], pending = [], settings = {} }) {
+ * @param {{tools?: any[], pending?: string[], settings?: object, branch?: object[]}} options */
+async function load(
+  t,
+  { tools = [], pending = [], settings = {}, branch = [] },
+) {
   const dir = await tempDir(t);
   keepEnv(t);
   process.env.XDG_CONFIG_HOME = dir;
@@ -55,6 +58,7 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
     on: (/** @type {string} */ name, /** @type {any} */ handler) => {
       on[name] = handler;
     },
+    appendEntry: () => live(undefined),
     events: { emit: () => live(undefined) },
     getSettings: () => live({}),
     getActiveTools: () => live(["codemode", "find_tool"]),
@@ -66,12 +70,22 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
       live(pending.map((name) => ({ namespace: { name } }))),
   });
   const notify = (/** @type {string} */ text) => notices.push(live(text));
-  const start = () => on.session_start?.({}, { model: null, ui: { notify } });
+  const start = () =>
+    on.session_start?.(
+      {},
+      {
+        model: null,
+        ui: { notify },
+        sessionManager: { getBranch: () => branch },
+      },
+    );
   return {
     dir,
     notices,
     prepared: () => prepared,
     added: () => Boolean(finder),
+    /** Whether Pi is to decide by itself if the finder is on. */
+    left: () => finder.defaultActive === false,
     start,
     end: () => {
       on.session_shutdown?.({});
@@ -636,4 +650,22 @@ test("the details of an entry escape its control characters and keep its lines",
       "Changes: Opens the \\u009bwater",
     ].join("\n"),
   );
+});
+
+test("a session from before the finder gets it, however often it is opened without a request", async (t) => {
+  const asked = {
+    type: "message",
+    message: { role: "system", toolsAdded: [{ name: "read" }] },
+  };
+  const there = { type: "custom", customType: "toolshed-finder-added" };
+  for (const [branch, left] of /** @type {[object[], boolean][]} */ ([
+    [[], false],
+    [[asked], false],
+    [[asked, there], false],
+    [[there, asked], true],
+  ])) {
+    const pi = await load(t, { branch });
+    await pi.start();
+    assert.equal(pi.left(), left, JSON.stringify(branch));
+  }
 });

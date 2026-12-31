@@ -79,7 +79,7 @@ async function catalogFile(t, entries) {
 
 /** One session of the real Pi.
  * @param {import("node:test").TestContext} t
- * @param {{replies?: Reply[], tools?: Tool[], pi?: unknown, settings?: unknown, finder?: boolean, codemode?: boolean | "only", server?: boolean | string, exposure?: string, autoEnableCodemode?: boolean, prompts?: string[], extensions?: readonly (readonly string[])[], env?: Record<string, string>, files?: Record<string, string>}} options */
+ * @param {{replies?: Reply[], tools?: Tool[], pi?: unknown, settings?: unknown, finder?: boolean, codemode?: boolean | "only", server?: boolean | string, exposure?: string, autoEnableCodemode?: boolean, prompts?: string[], resume?: string[], resumeWith?: string[], extensions?: readonly (readonly string[])[], env?: Record<string, string>, files?: Record<string, string>}} options */
 async function session(
   t,
   {
@@ -93,6 +93,8 @@ async function session(
     exposure,
     autoEnableCodemode,
     prompts = ["Go."],
+    resume,
+    resumeWith = [],
     extensions: [before = [], after = []] = [],
     env = {},
     files = {},
@@ -145,38 +147,46 @@ async function session(
   }
   const own = join(dir, "own.mjs");
   writeFileSync(own, extension(tools));
-  const child = spawn(
-    "pi",
-    [
-      ...["--mode", "json", "--no-session", "--offline", "--no-skills"],
-      ...["--no-context-files", "--provider", "example"],
-      ...["--model", "example-model", "-e", own],
-      ...before.flatMap((name) => ["-e", join(work, `${name}.mjs`)]),
-      ...(finder ? ["-e", EXTENSION] : []),
-      ...after.flatMap((name) => ["-e", join(work, `${name}.mjs`)]),
-      ...["-p", ...prompts],
-    ],
-    {
-      cwd: work,
-      env: {
-        PATH: process.env.PATH,
-        HOME: dir,
-        TMPDIR: dir,
-        XDG_CONFIG_HOME: join(dir, "config"),
-        PI_CODING_AGENT_DIR: agent,
-        ...env,
+  /** Runs Pi once with these prompts. @param {string[]} said @param {string[]} kept */
+  const run = async (said, kept) => {
+    const child = spawn(
+      "pi",
+      [
+        ...["--mode", "json", ...kept, "--offline", "--no-skills"],
+        ...["--no-context-files", "--provider", "example"],
+        ...["--model", "example-model", "-e", own],
+        ...before.flatMap((name) => ["-e", join(work, `${name}.mjs`)]),
+        ...(finder ? ["-e", EXTENSION] : []),
+        ...after.flatMap((name) => ["-e", join(work, `${name}.mjs`)]),
+        ...["-p", ...said],
+      ],
+      {
+        cwd: work,
+        env: {
+          PATH: process.env.PATH,
+          HOME: dir,
+          TMPDIR: dir,
+          XDG_CONFIG_HOME: join(dir, "config"),
+          PI_CODING_AGENT_DIR: agent,
+          ...env,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+        signal: t.signal,
       },
-      stdio: ["ignore", "pipe", "pipe"],
-      signal: t.signal,
-    },
-  );
-  let out = "";
-  for (const stream of [child.stdout, child.stderr])
-    stream.on("data", (data) => {
-      out += data;
-    });
-  const code = await new Promise((resolve) => child.on("close", resolve));
-  assert.equal(code, 0, out);
+    );
+    let out = "";
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (data) => {
+        out += data;
+      });
+    const code = await new Promise((resolve) => child.on("close", resolve));
+    assert.equal(code, 0, out);
+    return out;
+  };
+  const sessions = ["--session-dir", join(dir, "sessions")];
+  let out = await run(prompts, resume ? sessions : ["--no-session"]);
+  if (resume)
+    out += await run(resume, [...sessions, "--continue", ...resumeWith]);
   const [first] = model.requests;
   assert.ok(first, out);
   return {
@@ -239,6 +249,69 @@ test("each of 20 hidden tools is found by a plain request and runs", {
 });
 
 const TWO = TWENTY.slice(0, 2);
+
+/** A person's command that switches the finder off or on in this session. */
+const SWITCH = `export default (pi) => pi.registerCommand("finder", { handler: async (to) => {
+  const others = pi.getActiveTools().filter((name) => name !== "find_tool");
+  pi.setActiveTools(to === "off" ? others : [...others, "find_tool"]);
+} }) || pi.registerCommand("again", { handler: (_args, ctx) => ctx.reload() });`;
+
+test("a finder that the person switched off stays off when the session is resumed", {
+  skip,
+}, async (t) => {
+  /** @param {string[]} prompts */
+  const views = async (prompts, /** @type {string[]} */ resumeWith = []) =>
+    (
+      await session(t, {
+        tools: TWO,
+        extensions: [["switch"]],
+        files: { "switch.mjs": SWITCH },
+        prompts,
+        resume: ["Go on."],
+        resumeWith,
+      })
+    ).requests.map(({ tools = [] }) =>
+      tools.some((tool) => tool.function.name === "find_tool"),
+    );
+  assert.deepEqual(await views(["Go.", "/finder off", "Without it."]), [
+    true,
+    false,
+    false,
+  ]);
+  assert.deepEqual(await views(["Go."]), [true, true]);
+  assert.deepEqual(
+    await views(["/finder off", "Without it."]),
+    [false, false],
+    "off before the first request",
+  );
+  assert.deepEqual(
+    await views(["Go.", "/again", "With it.", "/finder off", "/again", "Off."]),
+    [true, true, false, false],
+    "reloaded",
+  );
+  assert.deepEqual(
+    await views(["/finder off", "/again", "Without it."]),
+    [false, false],
+    "reloaded before the first request",
+  );
+  // Pi restores no tools here, so the finder has to come back by itself.
+  assert.deepEqual(await views(["Go."], ["--no-builtin-tools"]), [true, true]);
+  assert.deepEqual(await views(["Go."], ["--tools", "-find_tool"]), [
+    true,
+    false,
+  ]);
+  assert.deepEqual(
+    await views([
+      "Go.",
+      "/finder off",
+      "Without it.",
+      "/finder on",
+      "With it.",
+    ]),
+    [true, false, true, true],
+  );
+});
+
 const HIDES = { hideTools: true };
 
 for (const [why, options] of /** @type {[string, object][]} */ ([

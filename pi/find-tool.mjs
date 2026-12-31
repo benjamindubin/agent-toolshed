@@ -253,6 +253,62 @@ export function staysInView(pi) {
 export const sourceOf = (tool) =>
   safeText(String(tool.sourceInfo?.path ?? "another extension"));
 
+/** The entry that says in a session that the finder was on. Pi names a tool there only with the first request. */
+const ADDED = "toolshed-finder-added";
+
+/** Whether Pi itself knows if this session had the finder on. Otherwise Pi turns a late tool on, and so it does when it
+ * did not restore the session's tools.
+ * @param {Any} pi @param {Any} ctx @param {boolean} reload */
+function restored(pi, ctx, reload) {
+  let known = false;
+  let added = false;
+  let asked = false;
+  const on = new Set();
+  for (const { type, message, customType } of ctx.sessionManager.getBranch()) {
+    if (type === "custom" && customType === ADDED) added = true;
+    if (type !== "message" || message.role !== "system") continue;
+    asked ||= added;
+    for (const { name } of message.toolsRemoved ?? []) {
+      on.delete(name);
+      known ||= name === NAME;
+    }
+    for (const { name } of message.toolsAdded ?? []) {
+      on.add(name);
+      known ||= name === NAME;
+    }
+  }
+  // The finder was there, and a later request went out without it: the person had switched it off before.
+  if (added && (reload || asked)) known = true;
+  if (reload || !known) return known;
+  // With --no-builtin-tools, Pi restores nothing.
+  if (
+    process.argv.some(
+      (flag) => flag === "--no-builtin-tools" || flag === "-nbt",
+    )
+  )
+    return false;
+  // A program that embeds Pi can ask for the same without the flag. Then no built-in tool of the session is on, and a
+  // finder that was on is turned on again, unless --tools takes it away.
+  const active = new Set(pi.getActiveTools());
+  return (
+    !on.has(NAME) ||
+    pi
+      .getAllTools()
+      .some(
+        (/** @type {Any} */ tool) =>
+          tool.sourceInfo.source === "builtin" &&
+          on.has(tool.name) &&
+          active.has(tool.name),
+      ) ||
+    process.argv.some((words) =>
+      words
+        .split(",")
+        .map((word) => word.trim())
+        .includes(`-${NAME}`),
+    )
+  );
+}
+
 /** @param {Any} pi */
 export default function findTool(pi) {
   if (process.env.PI_DELEGATED_RUN || process.env.PI_DELEGATED_RUN_FOLDER)
@@ -534,7 +590,7 @@ export default function findTool(pi) {
   pi.on("session_shutdown", () => over.abort());
   pi.on(
     "session_start",
-    async (/** @type {any} */ _event, /** @type {any} */ ctx) => {
+    async (/** @type {any} */ event, /** @type {any} */ ctx) => {
       // Not while Pi loads its extensions: Pi does not start when two of them then add a tool of one name.
       const other = pi
         .getAllTools()
@@ -543,7 +599,23 @@ export default function findTool(pi) {
         ctx.ui.notify(messages.finderNotAlone(sourceOf(other)), "warning");
         return;
       }
-      pi.registerTool(finder);
+      // Pi turns a late tool on, even when the person switched it off in this session. With defaultActive false, a finder
+      // that the session knows is turned on only when it was on there.
+      pi.registerTool(
+        restored(pi, ctx, event.reason === "reload")
+          ? { ...finder, defaultActive: false }
+          : finder,
+      );
+      if (
+        pi.getActiveTools().includes(NAME) &&
+        !ctx.sessionManager
+          .getBranch()
+          .some(
+            (/** @type {any} */ entry) =>
+              entry.type === "custom" && entry.customType === ADDED,
+          )
+      )
+        pi.appendEntry(ADDED);
       // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view. No network is used.
       let broken = "";
       // A package file that cannot be used leaves the finder at work.

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `find_tool` stays off after you switch it off in a session, also when you resume or reload that session. Since version 1.2.1 it came back.
 - Toolshed names itself to a relay in the header `x-broker-run`, so that the relay's log can say who asked.
 - `script/setup --hide-tools` finds a command that you installed with `--prefix`, also when it is not on your `PATH`. Before, it made a second link in `~/.local/bin`.
 - `script/setup --uninstall` removes every link to its clone that setup made. Before, a second one could stay.
