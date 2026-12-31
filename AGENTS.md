@@ -28,11 +28,11 @@ Toolshed has checked JavaScript and POSIX shell. The unit and integration tests 
 
 ## Layout
 
-| Entry or check                              | Reason                                                                                                                                                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Terminal cards and colors                   | The CLI emits plain text and machine data. It does not draw cards or change a terminal theme.                                                                                                     |
-| `bin/toolshed` type checking                | The extensionless Node entry point only passes arguments to checked JavaScript in `lib/cli.mjs`.                                                                                                  |
-| `pi/`                                       | The Pi extension with `find_tool`. It reads only its settings, the catalog they name and the package entries, and starts only this checkout's `toolshed`. Setup alone loads `pi/count-tools.mjs`. |
-| `skills/`                                   | The `toolshed-authoring` skill, linked into Pi and Claude Code by `lib/setup-skills.mjs`. It names no person, computer or skill of someone else.                                                  |
-| `test/shared/` formatting and type checking | A copy of cases that several clients pass. Never edit it here. `biome.jsonc` leaves it unformatted but linted, and `tsc` skips it. `test/integration/systemone-client.test.mjs` runs the cases.   |
-| `package-lock.json` formatting              | npm owns the lockfile's formatting. Security checks still read the file.                                                                                                                          |
+| Entry or check                 | Reason                                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Terminal cards and colors      | The CLI emits plain text and machine data. It does not draw cards or change a terminal theme.                                                                                                     |
+| `bin/toolshed` type checking   | The extensionless Node entry point only passes arguments to checked JavaScript in `lib/cli.mjs`.                                                                                                  |
+| `pi/`                          | The Pi extension with `find_tool`. It reads only its settings, the catalog they name and the package entries, and starts only this checkout's `toolshed`. Setup alone loads `pi/count-tools.mjs`. |
+| `skills/`                      | The `toolshed-authoring` skill, linked into Pi and Claude Code by `lib/setup-skills.mjs`. It names no person, computer or skill of someone else.                                                  |
+| `test/shared/` formatting      | A copy of cases that several clients pass. Never edit it here. `biome.jsonc` leaves it unformatted but linted, and `tsc` reads it. `test/integration/systemone-client.test.mjs` runs the cases.   |
+| `package-lock.json` formatting | npm owns the lockfile's formatting. Security checks still read the file.                                                                                                                          |

@@ -8,11 +8,8 @@ import {
   readSettings,
 } from "../../lib/semantic-search.mjs";
 import { tempDir } from "../helpers/temp.mjs";
-
-// The shared cases are a copy that stays as it is, without types. A computed path keeps the type checker out.
-const shared = "../shared/systemone-client";
-const { testSystemOneClient } = await import(`${shared}/index.mjs`);
-const { startServer } = await import(`${shared}/server.mjs`);
+import { testSystemOneClient } from "../shared/systemone-client/index.mjs";
+import { startServer } from "../shared/systemone-client/server.mjs";
 
 /** @typedef {{file: string, value: string, header: string, prefix: string}} Token */
 /** @typedef {{address: string, socketPath?: string, model: string, token: Token, folder: string}} Connection */
@@ -141,9 +138,7 @@ async function throughRelay(t, addressEnd) {
     criteria: { one: "The one." },
   });
   const send = () => ask({ keys, state: {}, questions }, classifier);
-  /** @type {{path: string, headers: Record<string, string>}[]} */
-  const requests = server.requests;
-  return { send, tokenFile, requests };
+  return { send, tokenFile, requests: server.requests };
 }
 
 test("toolshed find reads the token file of a relay for every request", async (t) => {

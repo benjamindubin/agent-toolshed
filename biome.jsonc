@@ -15,8 +15,7 @@
   "overrides": [
     {
       "includes": ["test/shared/**"],
-      "formatter": { "enabled": false },
-      "assist": { "enabled": false }
+      "formatter": { "enabled": false }
     }
   ]
 }
