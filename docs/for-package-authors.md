@@ -40,6 +40,22 @@ The person's catalog wins. When it has an entry for the same command, only that 
 
 Toolshed reads the file as data and runs nothing in it. A file that is not valid is left out whole, with a notice that names it. An unknown field makes it invalid. A restricted run of an agent sees an entry only when its `sandbox_reach` allows that.
 
+## Keep a tool of yours in view
+
+When a person hides their tools in Pi, `find_tool` finds a hidden one on request. Some tools do not work that way, because an agent has to know them before it needs them. An example is a tool that saves a session's notes when its context is nearly full.
+
+At the start of each session, `find_tool` asks all loaded packages which of their tools have to stay in view. It uses the event `toolshed:keep-in-view` on Pi's event bus, with a function that takes a name. Answer at once in your extension:
+
+```js
+export default (pi) => {
+  pi.events.on("toolshed:keep-in-view", (keep) => keep("save_notes"));
+};
+```
+
+The order in which someone installs the packages does not matter, and without Toolshed nothing happens. Ask only for a tool that most sessions need, or that a session fails without. Each one costs every session some of its context. The person can take it out of view with `"keepInView": ["-save_notes"]` in the [settings](settings.md#the-finder-for-pi).
+
+A tool with the exposure `model-only` always stays in view, because no script can call it.
+
 ## Describe when to use a tool
 
 Write tool names, descriptions, and aliases as a precise contract for both `find` and the calling model. Keyword ranking puts exact normalized names first, then exact aliases, then matching words across names, aliases, tags, categories, and descriptions.

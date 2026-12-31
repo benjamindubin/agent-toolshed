@@ -2,7 +2,7 @@
 
 ## Config
 
-The config is a UTF-8 JSON object with `schema: "toolshed.config.v1"` and a `sources` array. Every source is a regular file. Paths can be absolute or relative to the supplied config path's directory. Toolshed reads paths as filenames, not shell commands or URLs. It rejects unknown fields in the config and in neutral declarations.
+The config is a UTF-8 JSON object with `schema: "toolshed.config.v1"` and a `sources` array. It can also have [`leftOut`](#installed-programs). Every source is a regular file. Paths can be absolute or relative to the supplied config path's directory. Toolshed reads paths as filenames, not shell commands or URLs. It rejects unknown fields in the config and in neutral declarations.
 
 | Source key   | Meaning                                                                    |
 | ------------ | -------------------------------------------------------------------------- |
@@ -131,9 +131,9 @@ An identical source record under the same identity is accepted once. That includ
 
 An installed package can add its own tools to the search. It puts one file, `PACKAGE.json`, in the `toolshed/entries` folder of the XDG data home: `$XDG_DATA_HOME` when that is an absolute path, otherwise `~/.local/share`. The file has the [neutral declarations](#neutral-declarations) format. [The author guide](for-package-authors.md#offer-your-command-to-find) has the contract for packages.
 
-`find`, `show`, `sources`, and the Pi tool `find_tool` read these files beside your catalog, and also without one. Each file is a source with the ID `package:PACKAGE`, the adapter `declarations`, and the file's full path. `build` and `check` read only the files that you give them.
+`find`, `show`, `sources`, and the Pi tool `find_tool` read these files beside your catalog, and also without one. Each file is a source with the ID `package:PACKAGE`, the adapter `declarations`, and the file's full path. `build` and `check` read only the files that you give them, except that [`check --installed`](#installed-programs) counts these entries too.
 
-A call that names its catalog with `--catalog` searches that file alone. A script gets the same answer whatever is installed. The [setting](settings.md#search-settings) `packageEntries` turns the files off for every other call.
+A `find`, `show` or `sources` call that names its catalog with `--catalog` reads that file alone. A script gets the same answer whatever is installed. The [setting](settings.md#search-settings) `packageEntries` turns the files off for every other call, `check --installed` included.
 
 Your catalog wins. A package's entry is left out when an entry of your catalog is for the same command or tool:
 
@@ -167,9 +167,15 @@ If the endpoint refuses a question that holds descriptions with HTTP status 413 
 
 From the answer, `find` prints `ID: CALL` for each tool that reaches `findMinScore` and `findMinShare`, the best first, up to `resultLimit` or `--limit N`. `--limit all` lifts that number. See [search settings](settings.md#search-settings) for the endpoint and credential configuration.
 
-If there is room, the best keyword match for the job comes last, because a short job often names a tool that the classifier passes over. If the classifier finds no tool that fits, that match stands alone, and standard error says so.
+If there is room, the best keyword match for the job comes last, because a short job often names a tool that the classifier passes over. If the classifier finds no tool that fits, `find` prints none. Standard error says so, and names that match as the nearest, without its call.
 
-The call is the entry's `call`. Without one, `find` prints the first form of its `interface`, or its name. If no tool fits, `find` prints nothing and exits with status 1. Without a classifier, or when it gives no answer, `find` ranks by keywords and says so on standard error. It then prints every match. If the endpoint answered with an HTTP error status, the message names the status. If it sent a redirect, the message says so. An agent that needs a short answer in every case passes `--limit N`.
+The call is the entry's `call`. Without one, `find` prints the first form of its `interface`, or its name. If no tool fits, `find` prints nothing on standard output and exits with status 1.
+
+Without a classifier, or when it gives no answer, `find` ranks by keywords and says so on standard error. It then has every match, but only when at least one tool shares two words with the job, or the only word of a one-word job. Otherwise no tool fits, and standard error names the nearest.
+
+If the endpoint answered with an HTTP error status, the message names the status. If it sent a redirect, the message says so. An agent that needs a short answer in every case passes `--limit N`.
+
+When the classifier was asked and gave no answer, nothing has judged the matches, and words alone often lead to a tool that does something else. So `find` prints `ID: NAME` for each, without the call, and names the reason. `toolshed show ID` gives the call. Without a classifier in the settings, and for a search with more tools than the classifier takes, it prints the calls.
 
 `--wait SECONDS` ends the wait for the classifier after that time. `find` then ranks by keywords and says so on standard error. A wait above about 24 days sets no time limit. Without `--wait`, `find` waits for the answer. `--open` leaves out the entries whose call begins with the word `only`, which marks a tool that needs a special run, such as a sandbox with its own grants.
 
@@ -179,17 +185,40 @@ Build validates the full config and its sources before printing or writing a cat
 
 Check without `--catalog` validates the inputs. With `--catalog`, it compares the file byte for byte with what build would write for the same config and format. Source byte changes, including whitespace edits, change a recorded hash. Edits to the generated file also cause drift. To regenerate, run `toolshed build --config FILE --output FILE` with the original config, destination, and format. Find and show read a saved JSON catalog without consulting its sources.
 
+### Installed programs
+
+`toolshed check --installed --config FILE` names each package or program that you installed and that no entry calls. It exits with status `1` when there is one. It reads links and the records of package managers, and starts no program.
+
+| It looks at                                                         | Where                                                               |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Homebrew packages that you asked for, and not those that came along | The links in the folders of your `PATH`, and each package's receipt |
+| Global npm packages, and tools of uv and pipx                       | The links in the folders of your `PATH`                             |
+| Cargo installs                                                      | `.crates2.json` in `$CARGO_HOME`, or else `~/.cargo`                |
+| Your own programs and links                                         | `~/.local/bin` and `~/bin`, when they are on your `PATH`            |
+
+A package with several programs is one item. An entry for one of them is enough, also one that the [package brings itself](#package-entries). Toolshed and the Node that runs it are not looked at. Tools of Pi packages and MCP servers are not either, because `find_tool` searches those of each session.
+
+Not every program is for agents. Name the others under `leftOut` in the config, by package or program, each with the reason:
+
+```json
+{ "leftOut": { "ffmpeg": "Only my video editor uses it" } }
+```
+
+[Setup](settings.md#the-startup-check) can add this check to the startup report of a home repository.
+
+### Task questions
+
 Add `--questions` to `check` (with `--config`, `--catalog`, or both) to verify task-question rankings across every entry that is not `retired` or `disabled`. When `--config` and `--catalog` are both given, drift is checked first. Every checked entry must declare at least one nonblank string in `taskQuestions` containing searchable words and excluding the entry's display name. `taskQuestions` are never indexed by keyword search or sent to the classifier as part of a tool.
 
-`check --questions` ranks each task question the way `find` does. With a classifier configured, an entry passes when `find` would show it within the rank bar, whether by the classifier's ranking or as the best keyword match that `find` adds. Without one, it ranks by keywords across the full catalog.
+`check --questions` ranks each task question the way `find` does. With a classifier configured, an entry passes when `find` would show it within the rank bar, whether by the classifier's ranking or as the best keyword match that `find` adds. Without a classifier, it ranks by keywords across the full catalog. In both cases, a question for which `find` says that no tool fits does not pass.
 
 Check fails with status `1` if an entry misses the rank bar (default `3`, settable via `rankBar` in settings or `--rank-bar N`), including when an edit pushes another entry out of the top results. Check exits with status `2` if a configured classifier gives no answer, which includes a catalog of more than 254 entries.
 
-| Exit status | Meaning                                                                                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`         | Success. Check prints `OK`                                                                                                                                           |
-| `1`         | No results, drift, or task-question check failure. `find` prints nothing, filtered `sources` prints `[]`, `show` prints `null`, and check reports failures on stderr |
-| `2`         | Invalid arguments or data, ambiguous entry, missing input, no classifier answer during check, or read or write failure                                               |
+| Exit status | Meaning                                                                                                                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`         | Success. Check prints `OK`                                                                                                                                                                                  |
+| `1`         | No results, drift, an installed program without an entry, or task-question check failure. `find` prints nothing, filtered `sources` prints `[]`, `show` prints `null`, and check reports failures on stderr |
+| `2`         | Invalid arguments or data, ambiguous entry, missing input, no classifier answer during check, or read or write failure. A fault of Toolshed itself too                                                      |
 
 A closed output pipe (`EPIPE`) does not change the status. Other stream write failures return `2`, even when a query finds no match or a check finds drift.
 
@@ -274,7 +303,7 @@ With any other answer, the search goes by words. A relay is a program that passe
 
 ## Trust boundary
 
-The `toolshed` command lists one folder, the [package entries](#package-entries) folder, and crawls no other. It does not read credential stores, discover live tools, load sources as code, or launch commands. The Pi extension reads the tools of its own session from Pi and starts only this command. Setup starts your Pi to count its tools. Only configured `find` or `check --questions` contacts an endpoint. Each sends these fields:
+The `toolshed` command lists one folder, the [package entries](#package-entries) folder. Only [`check --installed`](#installed-programs) lists others: it reads links and the records of package managers. No command crawls further. Toolshed does not read credential stores, discover live tools, load sources as code, or launch commands. The Pi extension reads the tools of its own session from Pi and starts only this command. Setup starts your Pi to count its tools. Only configured `find` or `check --questions` contacts an endpoint. Each sends these fields:
 
 - the job, or the task question
 - the `name` of every tool in scope

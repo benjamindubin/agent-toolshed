@@ -267,10 +267,10 @@ test("the classifier reads aliases, and same-ID tools from other sources both st
 /** What find says after each way the endpoint of these tests fails. @param {string} failure */
 function saidAfter(failure) {
   if (failure === "busy")
-    return "The classifier refused the request (HTTP 503). Used keyword search.";
+    return "The classifier refused the request (HTTP 503). Used keyword search. These may not fit. toolshed show ID gives the call.";
   if (failure === "redirect")
-    return "The classifier sent a redirect, which is not followed. Used keyword search.";
-  return "Classifier search unavailable. Used keyword search.";
+    return "The classifier sent a redirect, which is not followed. Used keyword search. These may not fit. toolshed show ID gives the call.";
+  return "Classifier search unavailable. Used keyword search. These may not fit. toolshed show ID gives the call.";
 }
 
 for (const failure of /** @type {const} */ ([
@@ -313,7 +313,7 @@ test("a failed request with no keyword match shows nothing and still says why", 
   assert.deepEqual(await box.invoke([...selection, "cerulean lighthouse"]), {
     status: 1,
     stdout: "",
-    stderr: `toolshed: ${saidAfter("busy")}\n`,
+    stderr: `toolshed: The classifier refused the request (HTTP 503). Used keyword search. No tool fits.\n`,
   });
   assert.equal(server.calls.length, 1);
 });
@@ -322,7 +322,10 @@ test("settings errors, unset credentials and empty scopes send no request", asyn
   const box = await fixture(t);
   const server = await endpoint(t, "rank");
   const offline = box.run(program, [...find, "Archive output"]);
-  assert.equal(offline.stderr, "toolshed: Keyword search.\n");
+  assert.equal(
+    offline.stderr,
+    "toolshed: Keyword search, so a tool here may not fit.\n",
+  );
   await writeJson(join(box.dir, "empty-grants.json"), { packages: [] });
   const empty = [...selection, "--grants", "empty-grants.json"];
   for (const args of [selection, empty]) {
@@ -766,15 +769,27 @@ test("uses its XDG settings for find but not for exact show", async (t) => {
   assert.equal(server.calls.length, 1);
 });
 
-test("unconfigured keyword ranking finds a tool despite unmatched words", async (t) => {
+test("unconfigured keyword ranking finds a tool by two words, and only names one that shares a single word", async (t) => {
   const box = await fixture(t);
   const result = box.run(program, [
     ...find,
-    "Watch the printing for an operator around midnight",
+    "Watch the live printing for an operator around midnight",
   ]);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stderr, "toolshed: Keyword search.\n");
+  assert.equal(
+    result.stderr,
+    "toolshed: Keyword search, so a tool here may not fit.\n",
+  );
   assert.match(result.stdout, /^live: /);
+  assert.deepEqual(
+    box.run(program, [...find, "Watch the printing around midnight"]),
+    {
+      status: 1,
+      stdout: "",
+      stderr:
+        "toolshed: No tool fits. Nearest by words alone, and probably not it: live (Live output).\n",
+    },
+  );
 });
 
 test("unconfigured keyword ranking omits unmatched entries", async (t) => {
@@ -782,6 +797,6 @@ test("unconfigured keyword ranking omits unmatched entries", async (t) => {
   assert.deepEqual(box.run(program, [...find, "elapsed times"]), {
     status: 0,
     stdout: "report: Job summary\n",
-    stderr: "toolshed: Keyword search.\n",
+    stderr: "toolshed: Keyword search, so a tool here may not fit.\n",
   });
 });

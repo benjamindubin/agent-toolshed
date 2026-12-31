@@ -206,17 +206,18 @@ test("find prints nothing and exits 1 when no tool fits", async (t) => {
   assert.deepEqual(await find("thank you"), {
     status: 1,
     stdout: "",
-    stderr: "",
+    stderr: "toolshed: No tool fits.\n",
   });
 });
 
-test("without an answer from the classifier, find ranks by keywords and says so", async (t) => {
+test("without an answer from the classifier, find names tools by keywords, without their calls, and says why", async (t) => {
   const refused = await fixture(t, {}, { status: 503 });
   const answer = await refused.find("compare two pictures");
-  assert.match(answer.stdout, /^compare: /);
+  assert.match(answer.stdout, /^compare: Compare two pictures\n/);
+  assert.doesNotMatch(answer.stdout, /pic compare/);
   assert.equal(
     answer.stderr,
-    "toolshed: The classifier refused the request (HTTP 503). Used keyword search.\n",
+    "toolshed: The classifier refused the request (HTTP 503). Used keyword search. These may not fit. toolshed show ID gives the call.\n",
   );
   assert.doesNotMatch(answer.stderr, /private server detail/);
   const none = await fixture(t, {}, { classifier: false });
@@ -230,7 +231,7 @@ test("find says that the classifier sent a redirect", async (t) => {
   assert.match(answer.stdout, /^compare: /);
   assert.equal(
     answer.stderr,
-    "toolshed: The classifier sent a redirect, which is not followed. Used keyword search.\n",
+    "toolshed: The classifier sent a redirect, which is not followed. Used keyword search. These may not fit. toolshed show ID gives the call.\n",
   );
   assert.equal(calls.length, 1);
 });
@@ -265,9 +266,9 @@ test("by keywords, find prints every match, and --limit shortens the answer", as
     { classifier: false, settings: { resultLimit: 1 } },
   );
   const lines = (/** @type {string} */ text) => text.trim().split("\n").length;
-  assert.equal(lines((await find("a picture or a letter")).stdout), 3);
+  assert.equal(lines((await find("compare a picture or a letter")).stdout), 3);
   assert.equal(
-    lines((await find("--limit", "2", "a picture or a letter")).stdout),
+    lines((await find("--limit", "2", "compare a picture or a letter")).stdout),
     2,
   );
 });
@@ -569,14 +570,31 @@ test("the best keyword match follows the classifier's tools, once and within the
   );
 });
 
-test("when the classifier finds no tool, the best keyword match stands alone, and find says so", async (t) => {
+test("when the classifier finds no tool, find prints none and names the nearest in its message, without the call", async (t) => {
   const { find } = await fixture(t, { "Send a letter": 0.001 });
   const { status, stdout, stderr } = await find("shrink a photo");
-  assert.deepEqual(
-    [status, stdout],
-    [0, "resize: pic resize FILE --out NEW\n"],
+  assert.deepEqual([status, stdout], [1, ""]);
+  assert.match(
+    stderr,
+    /^toolshed: No tool fits\. Nearest by words alone, and probably not it: resize \(.+\)\.\n$/,
   );
-  assert.match(stderr, /The classifier found no tool that fits/);
+  assert.doesNotMatch(stderr, /pic resize/);
+  const far = await find("water the plants");
+  assert.deepEqual(
+    [far.status, far.stdout, far.stderr],
+    [1, "", "toolshed: No tool fits.\n"],
+  );
+});
+
+test("one shared word of a longer job is no match", async (t) => {
+  const { find } = await fixture(t, {}, { classifier: false });
+  const photo = "resize: pic resize FILE --out NEW\n";
+  assert.equal((await find("shrink a photo")).stdout, photo);
+  assert.equal((await find("photo")).stdout, photo, "a job of one word");
+  for (const job of ["frame a photo for grandma", "send flowers to grandma"]) {
+    const { status, stdout } = await find(job);
+    assert.deepEqual([status, stdout], [1, ""], job);
+  }
 });
 
 test("with --wait, find stops waiting for the classifier and ranks by keywords", async (t) => {
@@ -584,7 +602,7 @@ test("with --wait, find stops waiting for the classifier and ranks by keywords",
   const began = performance.now();
   const answer = await find("--wait", "0.3", "--limit", "1", "shrink a photo");
   assert.ok(performance.now() - began < 5000);
-  assert.equal(answer.stdout, "resize: pic resize FILE --out NEW\n");
+  assert.equal(answer.stdout, "resize: Resize a picture\n");
   assert.match(
     answer.stderr,
     /did not answer within 0\.3 seconds.*Used keyword search.*--wait/,
@@ -596,7 +614,7 @@ test("with --wait, find stops waiting for the classifier and ranks by keywords",
     "1",
     "shrink a photo",
   );
-  assert.equal(uneven.stdout, "resize: pic resize FILE --out NEW\n");
+  assert.equal(uneven.stdout, "resize: Resize a picture\n");
   for (const wait of ["0", "soon"]) {
     const { status, stderr } = await find("--wait", wait, "job");
     assert.equal(status, 2);
@@ -644,9 +662,9 @@ test("a refused request names the status without the server's text", async (t) =
   const { calls, find } = await fixture(t, {}, { status: 422 });
   assert.deepEqual(await find("resize"), {
     status: 0,
-    stdout: "resize: pic resize FILE --out NEW\n",
+    stdout: "resize: Resize a picture\n",
     stderr:
-      "toolshed: The classifier refused the request (HTTP 422). Used keyword search.\n",
+      "toolshed: The classifier refused the request (HTTP 422). Used keyword search. These may not fit. toolshed show ID gives the call.\n",
   });
   assert.equal(calls.length, 1);
 });

@@ -533,10 +533,11 @@ test("check --questions passes a tool that the classifier passes over when find 
   assert.match(first.stderr, /"archive".*ranked #2 .*top results: live\n/);
 });
 
-test("check --questions lets the best keyword match stand first when no tool fits", async (t) => {
+test("check --questions fails a question for which find says that no tool fits, however well the words match", async (t) => {
   const { check } = await judge(t, "saved terminal transcripts", {});
   const result = await check({}, "--rank-bar", "1");
-  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /"archive".*did not appear in the results/);
 });
 
 test("check --questions fails a tool that find would not show, whatever its rank", async (t) => {

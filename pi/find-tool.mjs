@@ -12,8 +12,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   besidePackages,
+  callOf,
   covers,
   lineOf,
+  openEntries,
   packageEntriesFolder,
   readPackageEntries,
 } from "../lib/catalog.mjs";
@@ -31,10 +33,15 @@ const COMMAND = fileURLToPath(new URL("../bin/toolshed", import.meta.url));
 export const STAYS_IN_VIEW = [
   ..."read bash powershell edit write grep find ls".split(" "),
   "codemode",
-  "tool_search",
 ];
+/** Pi's own search for tools. Two searches confuse a model, so this one leaves its view while the finder is at work. The
+ * finder reaches all that it does: through codemode, or by loading the tool in the same way. */
+export const PIS_SEARCH = "tool_search";
 /** These answer no job. */
-const NO_ANSWER = [NAME, "codemode", "tool_search"];
+const NO_ANSWER = [NAME, "codemode", PIS_SEARCH];
+/** How Pi's text on codemode offers a search of its own. Another text of a later Pi stays as it is. */
+const SEARCH_BY_SCRIPT =
+  /, (tools by name \([^)]*\)), or `\{ query: [^`]*\}` to search\./;
 
 /** @param {unknown} value @returns {string[]} */
 const words = (value) =>
@@ -57,15 +64,20 @@ function readObject(path) {
   }
 }
 
+const settingsFile = () => join(dirname(searchSettingsPath()), "pi.json");
+
 /** The settings of this extension. A value of the wrong kind counts as absent. */
 export function settings() {
-  const own = readObject(join(dirname(searchSettingsPath()), "pi.json"));
+  const own = readObject(settingsFile());
   const followUps = Array.isArray(own.followUps) ? own.followUps : [];
   return {
-    enabled: own.enabled === true,
+    // Up to version 1.1 this setting was called `enabled`.
+    hideTools:
+      typeof own.hideTools === "boolean" ? own.hideTools : own.enabled === true,
     keepInView: words(own.keepInView),
     named: words(own.named),
     allToolsFor: words(own.allToolsFor),
+    listTools: own.listTools !== false,
     covers: typeof own.covers === "string" ? own.covers.trim() : "",
     /** @type {Any} */
     texts:
@@ -85,7 +97,7 @@ export function settings() {
     waitSeconds:
       Number.isFinite(own.waitSeconds) && own.waitSeconds >= 0
         ? own.waitSeconds
-        : 3,
+        : 15,
   };
 }
 
@@ -163,11 +175,19 @@ function form(tool) {
   return `${inScript(tool.name)}({${parts.join(", ")}})`;
 }
 
+/** Whether a request may declare the tool. Providers refuse other names of parameters, and then the whole request.
+ * @param {Any} tool */
+const declarable = (tool) =>
+  Object.keys(tool.parameters?.properties ?? {}).every((name) =>
+    /^[\w.-]{1,64}$/.test(name),
+  );
+
 /** The same with only what a call must hold. @param {Any} tool */
 const needed = (tool) =>
   `${inScript(tool.name)}({${(tool.parameters?.required ?? []).join(", ")}})`;
 
-/** A schema without its texts, except those in `fields`. A path skips the `items` of a list.
+/** A schema without its texts, except those in `fields`. A path skips the `items` of a list. A form in `fields` stands for
+ * the whole field.
  * @param {any} schema @param {Record<string, unknown>} fields @param {string} [path] @returns {any} */
 export function short(schema, fields, path = "") {
   if (!schema || typeof schema !== "object") return schema;
@@ -176,6 +196,7 @@ export function short(schema, fields, path = "") {
     return schema.map((one) => short(one, fields, path));
   const { description: _text, ...rest } = schema;
   const own = Object(fields) === fields ? fields[path] : null;
+  if (own && typeof own === "object" && !Array.isArray(own)) return own;
   if (typeof own === "string") rest.description = own;
   if (rest.items)
     rest.items = short(rest.items, { ...fields, [path]: null }, path);
@@ -207,45 +228,78 @@ export const namespaceOf = (name) => `mcp__${name.replaceAll("-", "_")}`;
 /** Whether Pi shows the model codemode alone, with a list of every tool in it. @param {Any} pi */
 export const codemodeAlone = (pi) => pi.getSettings().codemode?.mode === "only";
 
+/** The question to every loaded package on Pi's event bus: which of your tools have to stay in view? */
+const KEEP_EVENT = "toolshed:keep-in-view";
+
+/** The tools that hiding leaves in view: Pi's own, those that packages ask for, and those that the settings add. A name with
+ * a minus in the settings takes back what a package asks for. Ask it when all packages are loaded.
+ * @param {Any} pi @returns {Set<string>} */
+export function staysInView(pi) {
+  /** @type {Set<string>} */
+  const asked = new Set();
+  pi.events.emit(KEEP_EVENT, (/** @type {unknown} */ name) => {
+    if (typeof name === "string") asked.add(name);
+  });
+  const { keepInView } = settings();
+  const [less, more] = [true, false].map((minus) =>
+    keepInView.filter((name) => name.startsWith("-") === minus),
+  );
+  for (const name of less ?? []) asked.delete(name.slice(1));
+  return new Set([...STAYS_IN_VIEW, NAME, ...asked, ...(more ?? [])]);
+}
+
 /** @param {Any} pi */
 export default function findTool(pi) {
-  if (
-    process.env.PI_DELEGATED_RUN ||
-    process.env.PI_DELEGATED_RUN_FOLDER ||
-    !settings().enabled
-  )
+  if (process.env.PI_DELEGATED_RUN || process.env.PI_DELEGATED_RUN_FOLDER)
     return;
-  const inView = new Set([...STAYS_IN_VIEW, NAME, ...settings().keepInView]);
+  const { hideTools } = settings();
   /** @type {Set<string>} */
-  let hidden = new Set();
-  // Whether the finder is at work in this session. There may still be nothing to hide.
+  let inView = new Set();
+  /** The tools that the model sees. @type {Set<string>} */
+  let declared = new Set();
+  // Whether the finder is at work in this session, and whether it hides the other tools.
   let atWork = false;
+  let hiding = false;
   // Whether the finder steps aside: until its first check has passed, and for a model on the person's list.
   let aside = true;
   let works = false;
+  // After a reload or at the end of a session, Pi's objects may not be touched.
+  const over = new AbortController();
 
-  /** The tools this session can use: the active ones, and those that only codemode reaches. @returns {any[]} */
+  /** Whether this session has codemode. */
+  const scripts = () => pi.getActiveTools().includes("codemode");
+  // The same as `usable` last saw it, and whether codemode is alone in view. After a search, Pi may not be asked again.
+  let scripted = false;
+  let alone = false;
+  /** The tools this session can use: the active ones, those that codemode reaches, and without it those that the finder can
+   * put in view. @returns {any[]} */
   const usable = () => {
     const active = new Set(pi.getActiveTools());
+    scripted = active.has("codemode");
+    alone = codemodeAlone(pi);
     return pi
       .getAllTools()
       .filter(
         (/** @type {Any} */ tool) =>
           !NO_ANSWER.includes(tool.name) &&
           (closed(tool)
-            ? active.has("codemode")
+            ? scripted || declarable(tool)
             : active.has(tool.name) &&
               !["hidden", "model-only"].includes(tool.exposure)),
       );
   };
   /** @param {Any} tool */
   const unseen = (tool) =>
-    hidden.has(tool.name) || closed(tool) || codemodeAlone(pi);
+    alone || (atWork ? !declared.has(tool.name) : closed(tool));
+  /** Tools of an answer that only a load brings into view. @type {Set<string>} */
+  const wanted = new Set();
   /** How to call a tool now. @param {Any} tool */
-  const how = (tool) =>
-    unseen(tool)
-      ? messages.finderInCodemode(form(tool))
-      : messages.finderDirect(tool.name);
+  const how = (tool) => {
+    if (!unseen(tool)) return messages.finderDirect(tool.name);
+    if (scripted) return messages.finderInCodemode(form(tool));
+    wanted.add(tool.name);
+    return messages.finderLoaded(tool.name);
+  };
 
   /** How to go on with a server that an entry names as a whole. @param {string} name @param {any[]} known @param {string} job */
   const server = (name, known, job) => {
@@ -254,6 +308,11 @@ export default function findTool(pi) {
     );
     if (own.length === 0) return messages.finderServerAbsent(name);
     if (own.length <= settings().serverForms) return own.map(how).join("\n  ");
+    if (!scripted)
+      return messages.finderServerNames(
+        name,
+        own.map((tool) => tool.name).join(", "),
+      );
     return messages.finderServerLarge(
       name,
       own.length,
@@ -294,33 +353,40 @@ export default function findTool(pi) {
       },
       required: ["job"],
     },
+    // Without codemode, a search may put a tool of any server in view, so Pi lets them connect first.
+    reachesTools: () => (scripts() ? [] : "all"),
     prepareLoadout: (/** @type {Any} */ loadout) => {
       /** @type {string[]} */
       const names = loadout.declared.map(
         (/** @type {Any} */ tool) => tool.name,
       );
-      atWork = !aside && names.includes("codemode");
-      if (!atWork) {
-        hidden = new Set();
-        return { hiddenDeclarations: [NAME] };
-      }
+      atWork = !aside;
+      // Only what codemode can call may leave the view, and Pi's own search.
+      hiding = atWork && hideTools && names.includes("codemode");
       const callable = new Set(
         loadout.callable.map((/** @type {Any} */ tool) => tool.name),
       );
-      hidden = new Set(
-        names.filter((name) => !inView.has(name) && callable.has(name)),
-      );
-      return { hiddenDeclarations: [...hidden] };
+      const hidden = atWork
+        ? names.filter(
+            (name) =>
+              !inView.has(name) &&
+              (name === PIS_SEARCH || (hiding && callable.has(name))),
+          )
+        : [NAME];
+      declared = new Set(names.filter((name) => !hidden.includes(name)));
+      return { hiddenDeclarations: hidden };
     },
     execute: async (
       /** @type {string} */ _id,
       /** @type {{job: string}} */ { job },
       /** @type {AbortSignal | undefined} */ signal,
     ) => {
-      const answer = (/** @type {string} */ text) => ({
-        content: [{ type: "text", text }],
-        details: {},
-      });
+      const answer = (/** @type {string} */ text) => {
+        if (wanted.size > 0 && !over.signal.aborted)
+          pi.setActiveTools([...new Set([...pi.getActiveTools(), ...wanted])]);
+        wanted.clear();
+        return { content: [{ type: "text", text }], details: {} };
+      };
       const asked = job.trim();
       const known = usable();
       const exact = known.find((tool) => tool.name === asked);
@@ -380,6 +446,32 @@ export default function findTool(pi) {
       );
       if (code !== 0 && code !== 1)
         throw new Error(messages.finderFailed(said || `exit ${code}`));
+      if (said.includes(messages.findNamesHint)) {
+        // The classifier gave no answer, so nothing has judged these. The calls stay out.
+        const why = said
+          .replace(messages.findNamesHint, messages.finderNamesHint)
+          .replace(messages.classifierWaitHint, () =>
+            messages.finderWaitHint(safeText(settingsFile())),
+          )
+          .replace(/^toolshed: /u, "");
+        const names = out.split("\n").filter(Boolean);
+        return answer(
+          [
+            why,
+            ...names.map((line) => {
+              const live = known.find(
+                (tool) => line === safeText(`${tool.name}: ${tool.name}`),
+              );
+              return live
+                ? safeText(messages.finderName(live.name, live.description))
+                : line;
+            }),
+            ...(pending.length > 0
+              ? [messages.finderPending(pending.join(", "))]
+              : []),
+          ].join("\n"),
+        );
+      }
       // An entry and a tool can read the same. The answer then has both.
       const lines = [...new Set(out.split("\n").filter(Boolean))].map(
         (line) => {
@@ -403,8 +495,14 @@ export default function findTool(pi) {
       );
       return answer(
         [
-          ...(lines.length > 0 ? lines : [messages.finderNothing]),
-          ...(said ? [said] : []),
+          ...(lines.length > 0
+            ? [...lines, ...(said ? [said] : [])]
+            : [
+                messages.finderNothing,
+                ...[said.replace(messages.findNothing, "").trim()].filter(
+                  (rest) => rest && rest !== "toolshed:",
+                ),
+              ]),
           ...(pending.length > 0
             ? [messages.finderPending(pending.join(", "))]
             : []),
@@ -428,8 +526,6 @@ export default function findTool(pi) {
     again();
   };
 
-  // After a reload or at the end of a session, Pi's objects may not be touched.
-  const over = new AbortController();
   pi.on("session_shutdown", () => over.abort());
   pi.on(
     "session_start",
@@ -451,6 +547,7 @@ export default function findTool(pi) {
         broken = errorMessage(error);
       }
       if (over.signal.aborted) return;
+      inView = staysInView(pi);
       works = broken === "";
       if (!works) ctx.ui.notify(messages.finderAside(broken), "warning");
       else if (skipped) ctx.ui.notify(skipped, "warning");
@@ -459,26 +556,54 @@ export default function findTool(pi) {
   );
   pi.on("model_select", (/** @type {any} */ event) => follow(event.model));
 
+  /** @type {string[] | undefined} */
+  let programs;
+  /** What the start says about the programs that the settings name by the ID of their entry. It is read once, so that the
+   * start stays the same for the provider's prompt cache. */
+  const namedPrograms = () => {
+    const { named } = settings();
+    if (named.length === 0) return [];
+    programs ??= openEntries(entries().list)
+      .filter(({ id, kind }) => kind === "cli" && named.includes(id))
+      .map((entry) => messages.finderNamedProgram(safeText(callOf(entry))));
+    return programs;
+  };
+
   // Pi leaves out the rules of a tool that is not in view. The finder's own rule also names what needs no search.
   pi.on("before_agent_start", (/** @type {any} */ event) => {
     const options = event.systemPromptOptions;
-    const { named, covers } = settings();
+    const { named, covers, texts, listTools } = settings();
     const forms = usable()
-      .filter((tool) => named.includes(tool.name) && unseen(tool))
+      .filter((tool) => named.includes(tool.name) && unseen(tool) && scripted)
       .map(needed);
-    if (!options || !atWork || forms.length === 0) return;
-    options.toolGuidelines = {
-      ...options.toolGuidelines,
-      [NAME]: [
-        messages.finderRule(covers),
-        messages.finderNamed(forms.join(", ")),
-      ],
-    };
+    if (!options || !atWork) return;
+    const calls = namedPrograms();
+    /** @type {Record<string, string[]>} */
+    const rules = {};
+    // An empty list, because Pi fills in the rules of a tool that is missing here.
+    for (const [name, text] of Object.entries(texts))
+      if (Array.isArray(text?.rules)) rules[name] = words(text.rules);
+    if (forms.length > 0 || calls.length > 0)
+      rules[NAME] = [
+        ...(rules[NAME] ?? [messages.finderRule(covers)]),
+        ...(forms.length > 0 ? [messages.finderNamed(forms.join(", "))] : []),
+        ...calls,
+      ];
+    options.toolGuidelines = { ...options.toolGuidelines, ...rules };
+    // A person's own system prompt has no list of tools. A newline leaves the section empty, and Pi ignores an empty text.
+    if (
+      !listTools &&
+      !options.customPrompt &&
+      options.forceSystemPrompt === undefined
+    )
+      options.sections = { ...options.sections, tools: "\n" };
   });
 
   pi.on("context_with_system", (/** @type {any} */ event) => {
     if (!atWork) return;
     const { texts } = settings();
+    // Whether the finder stands in for Pi's own search. The person can keep that one in view.
+    const ours = !inView.has(PIS_SEARCH);
     return {
       messages: event.messages.map((/** @type {any} */ message) => {
         if (message.role !== "system") return message;
@@ -489,18 +614,35 @@ export default function findTool(pi) {
               const text = Object.hasOwn(texts, tool.name)
                 ? texts[tool.name]
                 : null;
-              return typeof text?.description === "string"
+              if (typeof text?.description === "string")
+                return {
+                  ...tool,
+                  description: text.description,
+                  parameters: short(tool.parameters, text.fields ?? {}),
+                };
+              return ours && tool.name === "codemode"
                 ? {
                     ...tool,
-                    description: text.description,
-                    parameters: short(tool.parameters, text.fields ?? {}),
+                    description: tool.description.replace(
+                      SEARCH_BY_SCRIPT,
+                      ", or $1.",
+                    ),
                   }
                 : tool;
             },
           );
-        // Pi's list of MCP servers. The finder searches their tools. With codemode alone, the list shows all tools and stays.
-        if (message.sections?.codemode && !codemodeAlone(pi)) {
-          const { codemode: _list, ...sections } = message.sections;
+        // Pi's list of the servers whose tools codemode does not list. It names Pi's search for some.
+        const servers = message.sections?.mcp_servers;
+        if (typeof servers === "string" && ours)
+          next.sections = {
+            ...message.sections,
+            mcp_servers: servers
+              .replaceAll(`\`${PIS_SEARCH}\``, `\`${NAME}\``)
+              .replaceAll(` (${PIS_SEARCH})`, ` (${NAME})`),
+          };
+        // Pi's list of what codemode reaches. The finder searches those tools. With codemode alone, the list shows all tools and stays.
+        if (hiding && message.sections?.codemode && !codemodeAlone(pi)) {
+          const { codemode: _list, ...sections } = next.sections;
           next.sections = sections;
         }
         return next;
@@ -522,7 +664,7 @@ export default function findTool(pi) {
       .flatMap((/** @type {any} */ one) => one.tools);
     if (names.length === 0) return;
     const named = usable().filter(
-      (tool) => names.includes(tool.name) && unseen(tool),
+      (tool) => names.includes(tool.name) && unseen(tool) && scripted,
     );
     if (named.length === 0) return;
     return {

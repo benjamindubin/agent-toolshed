@@ -5,8 +5,9 @@ import {
   codemodeAlone,
   NAME,
   namespaceOf,
-  STAYS_IN_VIEW,
+  PIS_SEARCH,
   settings,
+  staysInView,
 } from "./find-tool.mjs";
 
 export const MARK = "TOOLSHED_COUNT ";
@@ -21,18 +22,20 @@ const size = ({ name, description, parameters, promptGuidelines = [] }) =>
 
 /**
  * @param {Any[]} all Every tool that Pi knows. @param {string[]} active The names of the active ones.
+ * @param {Set<string>} stays The names of those that stay in view.
  * @param {boolean} alone Whether codemode is alone in view. Its list then stays, so hiding takes nothing away.
  */
-function count(all, active, alone) {
-  const { keepInView, covers } = settings();
-  const stays = new Set([...STAYS_IN_VIEW, ...keepInView]);
+function count(all, active, stays, alone) {
+  const { covers } = settings();
   const before = all.filter(
     (tool) => active.includes(tool.name) && tool.name !== NAME,
   );
-  // Only what codemode can call may leave the view.
+  // Only what codemode can call may leave the view, and Pi's own search.
   const leave = before.filter(
     ({ name, exposure = "direct" }) =>
-      !alone && exposure === "direct" && !stays.has(name),
+      !alone &&
+      (exposure === "direct" || name === PIS_SEARCH) &&
+      !stays.has(name),
   );
   const finder = {
     name: NAME,
@@ -78,7 +81,12 @@ export default function countTools(pi) {
           // Pi's own name for the tools of a server.
           !all.some(({ namespace }) => namespace?.name === namespaceOf(server)),
       );
-      const counted = count(all, pi.getActiveTools(), codemodeAlone(pi));
+      const counted = count(
+        all,
+        pi.getActiveTools(),
+        staysInView(pi),
+        codemodeAlone(pi),
+      );
       ctx.ui.notify(`${MARK}${JSON.stringify({ ...counted, silent })}`);
     },
   });

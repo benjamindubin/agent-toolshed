@@ -4,7 +4,7 @@
 
 `script/setup` defaults to `$HOME/.local`. Set `--prefix DIR` to use another directory. Relative prefixes start at the working directory. Setup links `DIR/bin/toolshed` to the clone. Keep the clone in place and add `DIR/bin` to your path yourself, or run the command by path.
 
-Use the same prefix and clone for `--check` or `--uninstall`. Check reports a missing or conflicting link without writing. Uninstall leaves a file or a link to a different target alone. Setup changes no settings of another app without your yes. It adds a link to Toolshed's [skill](#the-skill), and [asks about Pi](#the-finder-for-pi).
+Use the same prefix and clone for `--check` or `--uninstall`. Check reports a missing or conflicting link without writing. Uninstall leaves a file or a link to a different target alone. In other apps, setup makes two additions without asking: a link to Toolshed's [skill](#the-skill), and the [finder](#the-finder-for-pi) in Pi's packages. It hides tools only after your yes. An uninstall takes both additions out.
 
 A relay is a program that passes requests on to a classifier and adds the credential. A small file, its descriptor, says how to reach it. To use a relay you already have, pass `--classifier-relay FILE` with an absolute descriptor path and `--classifier-model NAME` with a model served by that relay. Setup creates the Toolshed search settings only if they do not exist. Repeat both options with `--check` to verify the settings, check an HTTP relay's credential file without contacting the relay, and test whether a local Unix socket accepts connections. Setup does not read the credential value.
 
@@ -24,30 +24,43 @@ Setup links it into each program that has a folder on this computer: `~/.pi/agen
 
 Toolshed is also a Pi package with one extension. It gives the model the tool `find_tool`: the model names a job and gets the tools that fit, each with the call that works in this session. It searches every tool that the session can use, those of MCP servers included, and the programs of your catalog and of [installed packages](reference.md#package-entries). You need no catalog for the tools of the session.
 
-The extension also takes the declarations of these tools out of the model's view, which shortens the start of each session. A hidden tool stays active: the model calls it through Pi's `codemode`, and the finder can find each one. Pi's own tools stay in view. If you set Pi's `codemode.mode` to `only`, Pi lists every tool itself, and that list stays.
+Setup adds the finder to Pi, whatever you answer about hiding. Pi's own optional search, `tool_search`, then leaves the model's view, so that there is one search and not two. The finder reaches the same tools. It gives the call for `codemode`, or without `codemode` it puts the found tool in view for the next step, as `tool_search` does.
 
-When you have started Pi at least once, `script/setup` asks in a terminal whether to hide these tools, and names what a yes changes in Pi's settings. It starts your Pi for a moment without asking a model, waits for your MCP servers and counts the tools. It then says how many tokens they take at the start of a session, how many they would take with the finder, and the difference, also when that is nothing. The figures are estimates with four characters for a token, as Pi makes them.
+Hiding is your choice. It takes the declarations of the other tools out of the model's view, which shortens the start of each session. A hidden tool stays active: the model calls it through Pi's `codemode`, and the finder can find each one. Pi's own tools for files and commands stay in view. If you set Pi's `codemode.mode` to `only`, Pi lists every tool itself, and that list stays.
 
-After a yes, setup adds this clone to Pi's packages, and `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`. It sets `enabled` in `pi.json`, beside the [search settings](#search-settings). A no, `--uninstall` and `--hide-tools off` take out what setup added to Pi and nothing else. If you close the question, nothing changes. An uninstall also takes back the answer.
+When you have started Pi at least once, `script/setup` asks in a terminal whether to hide the tools, and names what each answer changes in Pi's settings. It starts your Pi for a moment without asking a model, waits for your MCP servers and counts the tools. It then says how many tokens they take at the start of a session, how many they would take with hiding, and the difference, also when that is nothing. The figures are estimates with four characters for a token, as Pi makes them.
 
-`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. Changes apply to new sessions.
+Either answer adds this clone to Pi's packages. A yes also adds `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`, and a no takes that out again if setup added it. The answer is `hideTools` in `pi.json`, beside the [search settings](#search-settings). If you close the question, nothing changes. `script/setup --uninstall` takes out all that setup added to Pi, with the answer.
 
-| Key           | Default | Meaning                                                                                                                                                               |
-| ------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`     | `false` | `true` turns the finder on.                                                                                                                                           |
-| `keepInView`  | `[]`    | Names of tools that stay in view, beside Pi's own.                                                                                                                    |
-| `named`       | `[]`    | Names of hidden tools that most sessions use. The start of a session shows how to call them, so that they need no search.                                             |
-| `allToolsFor` | `[]`    | Models that see every tool and get no finder, by ID or as `provider/ID`. In our tests, a small local model did fewer jobs right with hidden tools.                    |
-| `covers`      | `""`    | What your tools are for, in a few words, such as `"invoices, client matters and scans"`. It is added to the instruction that tells the model when to use `find_tool`. |
-| `texts`       | `{}`    | Shorter texts for tools in view, by tool name: `{"description": "...", "fields": {"path": "..."}}`. Fields without a text here lose theirs.                           |
-| `followUps`   | `[]`    | Hidden tools to name after a result: `{"after": "TOOL", "contains": "words in the result", "tools": ["NAME"]}`.                                                       |
-| `tools`       | `3`     | The most results of a search. A result that names a whole MCP server can hold several calls, see `serverForms`.                                                       |
-| `waitSeconds` | `3`     | The longest wait for a classifier. After it, the search goes by words, and the answer says so. `0` waits for the answer.                                              |
-| `serverForms` | `6`     | For a catalog entry that names a whole MCP server: up to this many tools are shown with their calls. A larger server gets a search inside it.                         |
+`script/setup --hide-tools on` and `--hide-tools off` answer without the question. Without the command of this clone, they do the whole setup. If you chose another place with `--prefix` and it is not on your `PATH`, give the same `--prefix` here. Each later setup asks again with your earlier answer as the default. Without a terminal, it applies the earlier answer and asks nothing. If there is none, it adds the finder and hides nothing. Changes apply to new sessions.
 
-A value of the wrong kind counts as absent. The finder steps aside, and Pi works as without it, in four cases: `codemode` is off, the session's model is in `allToolsFor`, the run is a delegated one with grants of its own, or Toolshed's settings or catalog cannot be read. In the last case, a notice says why.
+| Key           | Default | Meaning                                                                                                                                                                                                                                                                                                          |
+| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hideTools`   | `false` | `true` hides the other tools. Up to version 1.1 this was `enabled`, which still counts when `hideTools` is absent.                                                                                                                                                                                               |
+| `keepInView`  | `[]`    | Names of tools that stay in view, beside Pi's own and those that [a package asks for](for-package-authors.md#keep-a-tool-of-yours-in-view). `"-NAME"` takes back what a package asks for.                                                                                                                        |
+| `named`       | `[]`    | Hidden tools and programs that most sessions use. The start of a session shows how to call them, so that they need no search. Give the name of a tool, or the ID of the entry of a command-line program.                                                                                                         |
+| `allToolsFor` | `[]`    | Models that see every tool and get no finder, by ID or as `provider/ID`. In our tests, a small local model did fewer jobs right with hidden tools.                                                                                                                                                               |
+| `covers`      | `""`    | What your tools are for, in a few words, such as `"invoices, client matters and scans"`. It is added to the instruction that tells the model when to use `find_tool`.                                                                                                                                            |
+| `texts`       | `{}`    | Shorter texts for tools in view, by tool name: `{"description": "...", "fields": {"path": "..."}, "rules": ["..."]}`. Fields without a text here lose theirs. A field can also get a whole JSON schema of its own. `rules` replaces the rules that the tool adds to the system prompt, and `[]` leaves them out. |
+| `listTools`   | `true`  | `false` leaves out the list of tools in Pi's system prompt. The model still gets the description of each tool in view.                                                                                                                                                                                           |
+| `followUps`   | `[]`    | Hidden tools to name after a result: `{"after": "TOOL", "contains": "words in the result", "tools": ["NAME"]}`.                                                                                                                                                                                                  |
+| `tools`       | `3`     | The most results of a search. A result that names a whole MCP server can hold several calls, see `serverForms`.                                                                                                                                                                                                  |
+| `waitSeconds` | `15`    | The longest wait for a classifier. After it, the search goes by words, and the answer has names without calls. `0` waits for the answer.                                                                                                                                                                         |
+| `serverForms` | `6`     | For a catalog entry that names a whole MCP server: up to this many tools are shown with their calls. A larger server gets a search inside it.                                                                                                                                                                    |
+
+A value of the wrong kind counts as absent. The finder steps aside, and Pi works as without it, in three cases: the session's model is in `allToolsFor`, the run is a delegated one with grants of its own, or Toolshed's settings or catalog cannot be read. In the last case, a notice says why.
 
 With a [classifier](#search-settings), a search sends it the job, and the name and the start of the description of each of the session's tools. Of a catalog or package entry it sends the name and the aliases, or the start of the description when it has no aliases. This works for up to 254 tools and entries together. `"sendDescriptions": false` in the search settings keeps the descriptions back. With more, the search goes by words, and nothing is sent.
+
+## The startup check
+
+A home made from [home-repo-template](../README.md#works-well-with) shows a startup report. Toolshed can add a check to it that tells you when a program you installed is missing from your catalog. The [reference](reference.md#installed-programs) says what it looks at and how to leave a program out.
+
+`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. The report runs the first `toolshed` on your `PATH`. Setup says so when that is not Toolshed. Each later setup asks again with your earlier answer as the default.
+
+A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. If you changed the item since, it stays, and setup says so, also when it still looks at an earlier catalog. The check says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
+
+Setup keeps the answer in `$XDG_STATE_HOME/toolshed/setup-check.json`, or `~/.local/state/toolshed/setup-check.json` when XDG is not set. An uninstall removes it.
 
 ## Catalog settings
 
@@ -56,6 +69,42 @@ There is no default config or catalog path. Pass `--config FILE` to build or che
 The default build format is JSON. Set `--format markdown` to change it for a build or comparison. Build writes to standard output unless you give it `--output FILE`. A comparison needs the format used to build the file.
 
 The [reference](reference.md) defines the build config and command arguments. Catalog inputs and outputs are always explicit paths, on the command line or in the settings.
+
+## Connect a classifier
+
+Without a classifier, the search compares words, and words often lead to a tool that does something else. A classifier finds the right tool more often and says when none fits. [How well it finds](how-well-it-finds.md) has the numbers.
+
+You need an address that answers [this request](reference.md#the-classifier), known as the System One format. There are two ways to get one:
+
+- **Run a model yourself.** What you search for stays on your computer or network. You need a program that serves the model at such an address. We measured with a small copy of [elephant-1](https://huggingface.co/baselabs/elephant-1), whose page says what it needs.
+- **Use a hosted service.** You need an account and a key, and you pay for what you send. The steps below follow [TypeSafe's documentation](https://docs.typesafe.ai/api/system-one). We have not tried a hosted service with Toolshed.
+
+1. For a hosted service, put your key in an environment variable of the shell that starts your agents, here `CLASSIFIER_KEY`.
+2. Add `classifier` to `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Keep the other keys of that file. For a model of your own, use its address and name, and leave out `auth` when it needs no key.
+
+   ```json
+   {
+     "classifier": {
+       "url": "https://api.typesafe.ai/v1/systemone",
+       "model": "jev-latest",
+       "auth": { "env": "CLASSIFIER_KEY" }
+     }
+   }
+   ```
+
+3. Try it. This needs no catalog:
+
+   ```sh
+   echo '[{"name":"page_shot","description":"Take a picture of a web page"}]' | toolshed find --tools - picture of a page
+   ```
+
+   The answer names `page_shot`. When the classifier did not answer, a line that begins with `toolshed:` also says why, and that the search went by keywords.
+
+**What is sent:** each search sends the job and, for every tool in scope, its name with its aliases, or with the start of its description. That is the first 80 characters, unless `descriptionLength` says otherwise. Choose a service that you trust with that. `"sendDescriptions": false` keeps the descriptions back.
+
+**How many tools:** Toolshed asks about up to 254 tools at once. A service that takes fewer options refuses the request, and the search then goes by words.
+
+If you want no classifier, set `"classifier": null`. Setup then no longer mentions it.
 
 ## Search settings
 

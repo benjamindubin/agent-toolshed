@@ -2,10 +2,11 @@
 // a broken catalog and a reload. A small stand-in plays Pi.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { compile } from "../../lib/catalog.mjs";
-import findTool, { short } from "../../pi/find-tool.mjs";
+import findTool, { settings, short } from "../../pi/find-tool.mjs";
 import { keepEnv, tempDir } from "../helpers/temp.mjs";
 
 /** @param {string} name */
@@ -32,7 +33,7 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
   delete process.env.PI_DELEGATED_RUN;
   delete process.env.PI_DELEGATED_RUN_FOLDER;
   mkdirSync(join(dir, "toolshed"));
-  writeFileSync(join(dir, "toolshed/pi.json"), '{"enabled":true}');
+  writeFileSync(join(dir, "toolshed/pi.json"), '{"hideTools":true}');
   writeFileSync(join(dir, "toolshed/settings.json"), JSON.stringify(settings));
   /** @type {Record<string, (event: object, ctx?: object) => unknown>} */
   const on = {};
@@ -54,6 +55,7 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
     on: (/** @type {string} */ name, /** @type {any} */ handler) => {
       on[name] = handler;
     },
+    events: { emit: () => live(undefined) },
     getSettings: () => live({}),
     getActiveTools: () => live(["codemode", "find_tool"]),
     getAllTools: () => live(tools),
@@ -72,6 +74,15 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
     end: () => {
       on.session_shutdown?.({});
       gone = true;
+    },
+    /** What the start of a session says about the finder. @returns {string[]} */
+    rules: () => {
+      /** @type {any} */
+      const options = { toolGuidelines: {} };
+      const all = [{ name: "codemode" }, ...tools];
+      finder.prepareLoadout({ declared: all, callable: all });
+      on.before_agent_start?.({ systemPromptOptions: options });
+      return options.toolGuidelines.find_tool ?? [];
     },
     ask: async (/** @type {string} */ job) =>
       (await finder.execute("1", { job })).content[0].text,
@@ -157,6 +168,36 @@ test("an entry for whole servers leads to their tools, also when a server's name
     /MCP server big-one, 7 tools\. In codemode, find the right ones first: return await api\(\{ query: "look after the house", namespace: "mcp__big_one" \}\)/,
   );
   assert.match(said, /The MCP server off is not connected in this session\./);
+});
+
+test("the start of a session shows a program that the settings name by its entry, and no other entry", async (t) => {
+  const settings = ["ticket-list", "lamp_on", "nursery", "gone", "scan-page"];
+  const pi = await load(t, { tools: [tool("lamp_on"), tool("fan_on")] });
+  writeFileSync(
+    join(pi.dir, "toolshed/pi.json"),
+    JSON.stringify({ hideTools: true, named: settings }),
+  );
+  await catalogOf(pi.dir, [
+    { id: "ticket-list", kind: "cli", name: "List tickets", call: "tix list" },
+    { id: "ticket-new", kind: "cli", name: "New ticket", call: "tix new" },
+    {
+      id: "nursery",
+      kind: "native",
+      name: "Move plants",
+      interface: "fan_on",
+      call: "fan_on after dusk",
+    },
+    {
+      id: "scan-page",
+      kind: "cli",
+      name: "Scan a page",
+      call: "only in a run with a scanner",
+    },
+  ]);
+  await pi.start();
+  const rules = pi.rules();
+  assert.match(rules[1] ?? "", /tools\.lamp_on\(/);
+  assert.deepEqual(rules.slice(2), ["In a shell: tix list"]);
 });
 
 test("an entry with the ID of a tool keeps its own call and details, beside the call that works now", async (t) => {
@@ -308,11 +349,24 @@ test("an entry that reads like a tool hides neither that tool nor the one it cov
   );
 });
 
+test("a search waits 15 seconds for a classifier, unless the settings say otherwise", async (t) => {
+  const pi = await load(t, {});
+  assert.equal(settings().waitSeconds, 15);
+  for (const [text, wait] of /** @type {const} */ ([
+    ["2.5", 2.5],
+    ["0", 0],
+    ["-1", 15],
+  ])) {
+    writeFileSync(join(pi.dir, "toolshed/pi.json"), `{"waitSeconds":${text}}`);
+    assert.equal(settings().waitSeconds, wait);
+  }
+});
+
 test("settings of the wrong kind count as absent", async (t) => {
   const pi = await load(t, { tools: [tool("lamp_on", "Turn on a lamp.")] });
   writeFileSync(
     join(pi.dir, "toolshed/pi.json"),
-    '{"enabled":true,"waitSeconds":1e309}',
+    '{"hideTools":true,"waitSeconds":1e309}',
   );
   assert.match(await pi.ask("turn on a lamp"), /^lamp_on: /);
   assert.deepEqual(
@@ -321,6 +375,26 @@ test("settings of the wrong kind count as absent", async (t) => {
       /** @type {any} */ ("bad"),
     ),
     { properties: { 0: {} } },
+  );
+});
+
+test("a form in the settings stands for a whole field, also inside a list", () => {
+  const form = {
+    type: "object",
+    properties: {
+      rows: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { cell: { anyOf: [{ type: "string" }] } },
+        },
+      },
+    },
+  };
+  const cell = { type: "string", description: "Text" };
+  assert.deepEqual(
+    short(form, { "rows.cell": cell }).properties.rows.items.properties.cell,
+    cell,
   );
 });
 
@@ -459,7 +533,7 @@ test("the catalog's entry wins in the finder too, and packageEntries turns the e
   install(pi.dir, "sprinkler", offered(sprinkler));
   assert.equal(
     await pi.ask("water"),
-    "mine: sprinkler hold\ntoolshed: Keyword search.",
+    "mine: sprinkler hold\ntoolshed: Keyword search, so a tool here may not fit.",
   );
   assert.doesNotMatch(await pi.ask("sprinkler"), /full tank/);
   writeFileSync(
@@ -468,6 +542,55 @@ test("the catalog's entry wins in the finder too, and packageEntries turns the e
   );
   assert.match(await pi.ask("water the plants"), /^No tool fits\./);
   assert.doesNotMatch(await pi.ask("sprinkler"), /full tank/);
+});
+
+test("when the classifier is too slow, the finder names the setting that a person of Pi can change", async (t) => {
+  const pi = await load(t, { tools: [tool("garden_water", "Water plants.")] });
+  const server = createServer(() => {}); // It takes the question and never answers.
+  await new Promise((done) => server.listen(0, "127.0.0.1", () => done(null)));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const { port } = /** @type {import("node:net").AddressInfo} */ (
+    server.address()
+  );
+  writeFileSync(
+    join(pi.dir, "toolshed/settings.json"),
+    `{"classifier":{"url":"http://127.0.0.1:${port}","model":"example-model"}}`,
+  );
+  writeFileSync(join(pi.dir, "toolshed/pi.json"), '{"waitSeconds":0.3}');
+  const said = await pi.ask("water the plants");
+  assert.match(said, /did not answer within 0\.3 seconds/);
+  assert.match(said, /waitSeconds in .*pi\.json/);
+  assert.doesNotMatch(said, /--wait/);
+});
+
+test("when the classifier gives no answer, the finder says so first and names tools without their calls", async (t) => {
+  const pi = await load(t, {
+    tools: [
+      tool("garden_water", "Water the plants in the garden."),
+      /** @type {any} */ ({ ...tool("water_plants"), description: undefined }),
+    ],
+  });
+  install(pi.dir, "sprinkler", offered(sprinkler));
+  // Nothing listens on this port.
+  writeFileSync(
+    join(pi.dir, "toolshed/settings.json"),
+    '{"classifier":{"url":"http://127.0.0.1:9","model":"example-model"}}',
+  );
+  const said = await pi.ask("water the plants");
+  const [first = "", ...names] = said.split("\n");
+  assert.match(first, /^Classifier search unavailable\. Used keyword search\./);
+  assert.match(first, /ask here for its ID/);
+  assert.deepEqual(names.sort(), [
+    "garden_water: Water the plants in the garden.",
+    "sprinkler: Water the plants",
+    "water_plants: water_plants",
+  ]);
+  assert.doesNotMatch(said, /sprinkler run|tools\.garden_water|toolshed show/);
+  // The ID leads to the call, so the right tool is one step away.
+  assert.match(await pi.ask("sprinkler"), /^sprinkler: sprinkler run BED/);
 });
 
 test("the details of an entry escape its control characters and keep its lines", async (t) => {
