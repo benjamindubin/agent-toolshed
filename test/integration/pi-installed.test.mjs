@@ -79,7 +79,7 @@ async function catalogFile(t, entries) {
 
 /** One session of the real Pi.
  * @param {import("node:test").TestContext} t
- * @param {{replies?: Reply[], tools?: Tool[], pi?: unknown, settings?: unknown, finder?: boolean, codemode?: boolean | "only", server?: boolean | string, exposure?: string, autoEnableCodemode?: boolean, prompts?: string[], resume?: string[], extensions?: readonly (readonly string[])[], env?: Record<string, string>, files?: Record<string, string>}} options */
+ * @param {{replies?: Reply[], tools?: Tool[], pi?: unknown, settings?: unknown, finder?: boolean, codemode?: boolean | "only", server?: boolean | string, exposure?: string, autoEnableCodemode?: boolean, prompts?: string[], resume?: string[], resumeWith?: string[], extensions?: readonly (readonly string[])[], env?: Record<string, string>, files?: Record<string, string>}} options */
 async function session(
   t,
   {
@@ -94,6 +94,7 @@ async function session(
     autoEnableCodemode,
     prompts = ["Go."],
     resume,
+    resumeWith = [],
     extensions: [before = [], after = []] = [],
     env = {},
     files = {},
@@ -184,7 +185,8 @@ async function session(
   };
   const sessions = ["--session-dir", join(dir, "sessions")];
   let out = await run(prompts, resume ? sessions : ["--no-session"]);
-  if (resume) out += await run(resume, [...sessions, "--continue"]);
+  if (resume)
+    out += await run(resume, [...sessions, "--continue", ...resumeWith]);
   const [first] = model.requests;
   assert.ok(first, out);
   return {
@@ -258,7 +260,7 @@ test("a finder that the person switched off stays off when the session is resume
   skip,
 }, async (t) => {
   /** @param {string[]} prompts */
-  const views = async (prompts) =>
+  const views = async (prompts, /** @type {string[]} */ resumeWith = []) =>
     (
       await session(t, {
         tools: TWO,
@@ -266,6 +268,7 @@ test("a finder that the person switched off stays off when the session is resume
         files: { "switch.mjs": SWITCH },
         prompts,
         resume: ["Go on."],
+        resumeWith,
       })
     ).requests.map(({ tools = [] }) =>
       tools.some((tool) => tool.function.name === "find_tool"),
@@ -276,6 +279,12 @@ test("a finder that the person switched off stays off when the session is resume
     false,
   ]);
   assert.deepEqual(await views(["Go."]), [true, true]);
+  // Pi restores no tools here, so the finder has to come back by itself.
+  assert.deepEqual(await views(["Go."], ["--no-builtin-tools"]), [true, true]);
+  assert.deepEqual(await views(["Go."], ["--tools", "-find_tool"]), [
+    true,
+    false,
+  ]);
   assert.deepEqual(
     await views([
       "Go.",
