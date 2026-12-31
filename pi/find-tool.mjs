@@ -253,14 +253,21 @@ export function staysInView(pi) {
 export const sourceOf = (tool) =>
   safeText(String(tool.sourceInfo?.path ?? "another extension"));
 
+/** The entry that says in a session that the finder was on. Pi names a tool there only with the first request. */
+const ADDED = "toolshed-finder-added";
+
 /** Whether Pi itself knows if this session had the finder on. Otherwise Pi turns a late tool on, and so it does when it
  * did not restore the session's tools.
  * @param {Any} pi @param {Any} ctx @param {boolean} reload */
 function restored(pi, ctx, reload) {
   let known = false;
+  let added = false;
+  let asked = false;
   const on = new Set();
-  for (const { type, message } of ctx.sessionManager.getBranch()) {
+  for (const { type, message, customType } of ctx.sessionManager.getBranch()) {
+    if (type === "custom" && customType === ADDED) added = true;
     if (type !== "message" || message.role !== "system") continue;
+    asked = true;
     for (const { name } of message.toolsRemoved ?? []) {
       on.delete(name);
       known ||= name === NAME;
@@ -270,6 +277,8 @@ function restored(pi, ctx, reload) {
       known ||= name === NAME;
     }
   }
+  // The finder was there, and the first request went out without it: the person had switched it off before.
+  if (added && (reload || asked)) known = true;
   if (reload || !known) return known;
   // With --no-builtin-tools, Pi restores nothing.
   if (
@@ -597,6 +606,16 @@ export default function findTool(pi) {
           ? { ...finder, defaultActive: false }
           : finder,
       );
+      if (
+        pi.getActiveTools().includes(NAME) &&
+        !ctx.sessionManager
+          .getBranch()
+          .some(
+            (/** @type {any} */ entry) =>
+              entry.type === "custom" && entry.customType === ADDED,
+          )
+      )
+        pi.appendEntry(ADDED);
       // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view. No network is used.
       let broken = "";
       // A package file that cannot be used leaves the finder at work.

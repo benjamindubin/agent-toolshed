@@ -55,6 +55,7 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
     on: (/** @type {string} */ name, /** @type {any} */ handler) => {
       on[name] = handler;
     },
+    appendEntry: () => live(undefined),
     events: { emit: () => live(undefined) },
     getSettings: () => live({}),
     getActiveTools: () => live(["codemode", "find_tool"]),

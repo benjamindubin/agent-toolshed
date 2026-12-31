@@ -254,7 +254,7 @@ const TWO = TWENTY.slice(0, 2);
 const SWITCH = `export default (pi) => pi.registerCommand("finder", { handler: async (to) => {
   const others = pi.getActiveTools().filter((name) => name !== "find_tool");
   pi.setActiveTools(to === "off" ? others : [...others, "find_tool"]);
-} });`;
+} }) || pi.registerCommand("again", { handler: (_args, ctx) => ctx.reload() });`;
 
 test("a finder that the person switched off stays off when the session is resumed", {
   skip,
@@ -279,6 +279,21 @@ test("a finder that the person switched off stays off when the session is resume
     false,
   ]);
   assert.deepEqual(await views(["Go."]), [true, true]);
+  assert.deepEqual(
+    await views(["/finder off", "Without it."]),
+    [false, false],
+    "off before the first request",
+  );
+  assert.deepEqual(
+    await views(["Go.", "/again", "With it.", "/finder off", "/again", "Off."]),
+    [true, true, false, false],
+    "reloaded",
+  );
+  assert.deepEqual(
+    await views(["/finder off", "/again", "Without it."]),
+    [false, false],
+    "reloaded before the first request",
+  );
   // Pi restores no tools here, so the finder has to come back by itself.
   assert.deepEqual(await views(["Go."], ["--no-builtin-tools"]), [true, true]);
   assert.deepEqual(await views(["Go."], ["--tools", "-find_tool"]), [
