@@ -267,7 +267,7 @@ function restored(pi, ctx, reload) {
   for (const { type, message, customType } of ctx.sessionManager.getBranch()) {
     if (type === "custom" && customType === ADDED) added = true;
     if (type !== "message" || message.role !== "system") continue;
-    asked = true;
+    asked ||= added;
     for (const { name } of message.toolsRemoved ?? []) {
       on.delete(name);
       known ||= name === NAME;
@@ -277,7 +277,7 @@ function restored(pi, ctx, reload) {
       known ||= name === NAME;
     }
   }
-  // The finder was there, and the first request went out without it: the person had switched it off before.
+  // The finder was there, and a later request went out without it: the person had switched it off before.
   if (added && (reload || asked)) known = true;
   if (reload || !known) return known;
   // With --no-builtin-tools, Pi restores nothing.
