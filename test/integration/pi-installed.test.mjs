@@ -483,6 +483,43 @@ for (const [why, more] of /** @type {const} */ ([
     assert.match(told[0] ?? "", /- tool_search: Search for tools/);
   });
 
+/** Another extension's tool with the finder's name. @param {string} register */
+const anotherFinder = (register) => `
+const add = (pi) => pi.registerTool({ name: "find_tool", label: "x", description: "Someone else's finder.",
+  parameters: { type: "object", properties: { job: { type: "string" } }, required: ["job"] },
+  execute: async (_id, { job }) => ({ content: [{ type: "text", text: "the other one ran for " + job }], details: {} }) });
+export default (pi) => { ${register} };`;
+
+for (const [when, extensions, register] of /** @type {const} */ ([
+  ["loaded before ours", [["other"], []], "add(pi)"],
+  ["loaded after ours", [[], ["other"]], "add(pi)"],
+  [
+    "added at the start of the session",
+    [["other"], []],
+    'pi.on("session_start", () => add(pi))',
+  ],
+]))
+  test(`beside another find_tool, ${when}, Pi starts and does what it does without ours`, {
+    skip,
+  }, async (t) => {
+    const options = {
+      extensions: extensions.map((names) => [...names]),
+      files: { "other.mjs": anotherFinder(register) },
+      tools: TWO,
+      server: true,
+      exposure: "deferred",
+      replies: [{ tool: "find_tool", args: { job: "polish the lantern" } }],
+    };
+    const without = await session(t, { ...options, finder: false });
+    const both = await session(t, options);
+    assert.ok(both.inView.includes("tool_search"), both.inView.join(" "));
+    assert.deepEqual(both.results, [
+      "the other one ran for polish the lantern",
+    ]);
+    assert.deepEqual(both.told, without.told);
+    assert.equal(both.start, without.start);
+  });
+
 const PIS_OWN = ["bash", "edit", "read", "write"];
 
 for (const [answer, pi, codemode] of /** @type {const} */ ([

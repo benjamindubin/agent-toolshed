@@ -334,6 +334,37 @@ test("without a terminal, setup adds the finder, hides nothing unasked, and appl
   assert.equal(me.settings().packages.length, 1);
 });
 
+test("setup says when Pi already has another find_tool, asks nothing then, and Pi still starts", {
+  skip,
+}, async (t) => {
+  const me = await person(t, { tools: true });
+  const other = join(dirname(me.file), "extensions/other.js");
+  writeFileSync(
+    other,
+    `export default (pi) => pi.registerTool({ name: "find_tool", label: "x", description: "Someone else's finder.",
+  parameters: { type: "object", properties: {} }, execute: async () => ({ content: [], details: {} }) });`,
+  );
+  const said = /already has a find_tool, from .*other\.js\. /;
+  const unasked = await me.setup();
+  assert.equal(unasked.status, 0, unasked.said);
+  assert.match(unasked.said, said);
+  // Pi has ours by now too.
+  const asked = await me.setup([], ["y"]);
+  assert.match(asked.said, said);
+  assert.doesNotMatch(asked.said, /Hide the tools\?/);
+  assert.equal(me.answer(), null);
+  assert.deepEqual(Object.keys(me.settings()), ["packages"]);
+  assert.equal(me.settings().packages.length, 1);
+  assert.match((await me.setup(["--hide-tools", "on"])).said, said);
+  assert.deepEqual(me.answer(), { hideTools: true });
+
+  // Without the other one, ours is the finder, and the answer counts.
+  rmSync(other);
+  const alone = await me.setup();
+  assert.match(alone.said, /Hiding is on\./);
+  assert.doesNotMatch(alone.said, /already has/);
+});
+
 test("an uninstall takes out what setup added and keeps what the person changed since", {
   skip,
 }, async (t) => {

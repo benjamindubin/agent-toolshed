@@ -66,11 +66,13 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
       live(pending.map((name) => ({ namespace: { name } }))),
   });
   const notify = (/** @type {string} */ text) => notices.push(live(text));
+  const start = () => on.session_start?.({}, { model: null, ui: { notify } });
   return {
     dir,
     notices,
     prepared: () => prepared,
-    start: () => on.session_start?.({}, { model: null, ui: { notify } }),
+    added: () => Boolean(finder),
+    start,
     end: () => {
       on.session_shutdown?.({});
       gone = true;
@@ -84,8 +86,10 @@ async function load(t, { tools = [], pending = [], settings = {} }) {
       on.before_agent_start?.({ systemPromptOptions: options });
       return options.toolGuidelines.find_tool ?? [];
     },
-    ask: async (/** @type {string} */ job) =>
-      (await finder.execute("1", { job })).content[0].text,
+    ask: async (/** @type {string} */ job) => {
+      if (!finder) await start();
+      return (await finder.execute("1", { job })).content[0].text;
+    },
   };
 }
 
@@ -114,6 +118,22 @@ test("a broken catalog is said once, and every tool stays in view", async (t) =>
   assert.equal(pi.prepared(), 0);
 });
 
+test("beside another find_tool, the finder adds and hides nothing, and says once whose tool is there", async (t) => {
+  const other = {
+    ...tool("find_tool"),
+    exposure: "direct",
+    sourceInfo: { path: "/home/me/their-finder.ts" },
+  };
+  const pi = await load(t, { tools: [other] });
+  await pi.start();
+  assert.deepEqual([pi.added(), pi.prepared()], [false, 0]);
+  assert.equal(pi.notices.length, 1);
+  assert.match(
+    pi.notices[0] ?? "",
+    /already has a find_tool, from \/home\/me\/their-finder\.ts\./,
+  );
+});
+
 test("a finder that works says nothing", async (t) => {
   const pi = await load(t, {});
   await pi.start();
@@ -126,6 +146,7 @@ test("a reload during the first check or a search touches nothing of the old ses
   starting.end();
   await started;
   const asking = await load(t, { tools: [tool("lamp_on", "Turn on a lamp.")] });
+  await asking.start();
   const answer = asking.ask("turn on a lamp");
   asking.end();
   assert.match(await answer, /^lamp_on: /);

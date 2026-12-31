@@ -1,5 +1,7 @@
 // Loaded by script/setup only, in a short start of the person's own Pi. It counts what the tools take at the start of a
 // session, answers with the count and changes nothing. No model is asked.
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { messages } from "../lib/messages.mjs";
 import {
   codemodeAlone,
@@ -7,6 +9,7 @@ import {
   namespaceOf,
   PIS_SEARCH,
   settings,
+  sourceOf,
   staysInView,
 } from "./find-tool.mjs";
 
@@ -14,6 +17,18 @@ export const MARK = "TOOLSHED_COUNT ";
 export const COMMAND = "toolshed-count";
 
 /** @typedef {Record<string, any>} Any */
+
+const OURS = realpathSync(
+  fileURLToPath(new URL("./find-tool.mjs", import.meta.url)),
+);
+/** Whether the tool comes from this checkout. @param {Any} tool */
+function isOurs(tool) {
+  try {
+    return realpathSync(tool.sourceInfo.path) === OURS;
+  } catch {
+    return false; // Not from a file.
+  }
+}
 
 /** The characters that a tool takes in a request: its declaration and its rules. @param {Any} tool */
 const size = ({ name, description, parameters, promptGuidelines = [] }) =>
@@ -87,7 +102,10 @@ export default function countTools(pi) {
         staysInView(pi),
         codemodeAlone(pi),
       );
-      ctx.ui.notify(`${MARK}${JSON.stringify({ ...counted, silent })}`);
+      const other = all.find((tool) => tool.name === NAME && !isOurs(tool));
+      ctx.ui.notify(
+        `${MARK}${JSON.stringify({ ...counted, silent, other: other ? sourceOf(other) : null })}`,
+      );
     },
   });
 }
