@@ -74,7 +74,7 @@ Setup keeps the answer in `$XDG_STATE_HOME/toolshed/setup-check.json`, or `~/.lo
 
 ## Catalog settings
 
-There is no default config or catalog path. Pass `--config FILE` to build or check. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. Neither do `find`, `show`, and `sources` when installed packages offer [entries](reference.md#package-entries). The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
+There is no default config or catalog path. Pass `--config FILE` to build or check. Only `check --installed` works without it: it takes the `config.json` beside the catalog that the `catalog` setting names. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. Neither do `find`, `show`, and `sources` when installed packages offer [entries](reference.md#package-entries). The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
 
 The default build format is JSON. Set `--format markdown` to change it for a build or comparison. Build writes to standard output unless you give it `--output FILE`. A comparison needs the format used to build the file.
 
@@ -118,7 +118,7 @@ If you want no classifier, set `"classifier": null`. Setup then no longer mentio
 
 ## Search settings
 
-`find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` and `packageEntries` keys of the default file, and accept no `--settings`. `build` and `check` without `--questions` do not read search settings.
+`find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` and `packageEntries` keys of the default file, and accept no `--settings`. `check --installed` reads these two keys too: `packageEntries`, and without `--config` also `catalog`. `build` reads no search settings, and any other `check` without `--questions` reads none.
 
 | Key                      | Meaning                                                                                                                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

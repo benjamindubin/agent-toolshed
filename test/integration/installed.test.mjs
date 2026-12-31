@@ -220,7 +220,10 @@ test("--installed needs a config", async (t) => {
   const args = ["check", "--installed", "--questions", "--catalog", "x.json"];
   const { status, stderr } = mac.run(toolshed, args);
   assert.equal(status, 2);
-  assert.match(stderr, /--installed requires --config/);
+  assert.match(stderr, /--installed with --catalog requires --config/);
+  const bare = mac.run(toolshed, ["check", "--installed"]);
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /requires --config, or a catalog in/);
 });
 
 test("without --config, --installed takes the config beside the catalog of the settings", async (t) => {
@@ -240,7 +243,9 @@ test("without --config, --installed takes the config beside the catalog of the s
   assert.match(found.stderr, /gifsicle is installed/);
   assert.ok(found.stderr.includes(it.config));
   // A catalog on the command line has nothing to do with the one in the settings.
-  assert.equal(check("--catalog", join(it.dir, "catalog.json")).status, 2);
+  const named = check("--catalog", join(it.dir, "catalog.json"));
+  assert.equal(named.status, 2);
+  assert.match(named.stderr, /--installed with --catalog requires --config/);
   // Not as if all was listed.
   await writeJson(settings, { catalog: join(it.dir, "gone/catalog.json") });
   const gone = check();
