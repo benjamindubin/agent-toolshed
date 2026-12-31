@@ -1126,7 +1126,16 @@ async function buildRows(t) {
       "setup",
       messages.setupFinderOn("/example/settings.json", false),
     ],
-    ["changes", "setup", messages.setupChanges("/example/settings.json")],
+    [
+      "changes",
+      "setup",
+      messages.setupChanges("/example/settings.json", false),
+    ],
+    [
+      "changes-later",
+      "setup",
+      messages.setupChanges("/example/settings.json", true),
+    ],
     ["no-reply", "setup", messages.setupNoReply],
     [
       "removed-rest",

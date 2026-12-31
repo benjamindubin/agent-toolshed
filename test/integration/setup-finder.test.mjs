@@ -356,6 +356,7 @@ test("beside another find_tool, setup says so, asks all the same, and the answer
   assert.equal(said.match(named)?.length, 1, said);
   assert.ok(said.search(named) < said.indexOf("Hide the tools?"), said);
   assert.match(said, /With hiding, 20 of them leave its view/);
+  assert.match(said, /Once the other find_tool is gone, Pi's own tool_search/);
   assert.match(said, /Your answer about hiding is saved/);
   assert.doesNotMatch(said, /Hiding is on\./);
   assert.deepEqual(me.answer(), { hideTools: true });
