@@ -334,7 +334,7 @@ test("without a terminal, setup adds the finder, hides nothing unasked, and appl
   assert.equal(me.settings().packages.length, 1);
 });
 
-test("setup says when Pi already has another find_tool, asks nothing then, and Pi still starts", {
+test("beside another find_tool, setup says so, asks all the same, and the answer counts once ours is alone", {
   skip,
 }, async (t) => {
   const me = await person(t, { tools: true });
@@ -344,25 +344,38 @@ test("setup says when Pi already has another find_tool, asks nothing then, and P
     `export default (pi) => pi.registerTool({ name: "find_tool", label: "x", description: "Someone else's finder.",
   parameters: { type: "object", properties: {} }, execute: async () => ({ content: [], details: {} }) });`,
   );
-  const said = /already has a find_tool, from .*other\.js\. /;
+  const named = /already has a find_tool, from .*other\.js\. /g;
   const unasked = await me.setup();
   assert.equal(unasked.status, 0, unasked.said);
-  assert.match(unasked.said, said);
-  // Pi has ours by now too.
-  const asked = await me.setup([], ["y"]);
-  assert.match(asked.said, said);
-  assert.doesNotMatch(asked.said, /Hide the tools\?/);
+  assert.match(unasked.said, named);
   assert.equal(me.answer(), null);
   assert.deepEqual(Object.keys(me.settings()), ["packages"]);
-  assert.equal(me.settings().packages.length, 1);
-  assert.match((await me.setup(["--hide-tools", "on"])).said, said);
-  assert.deepEqual(me.answer(), { hideTools: true });
 
-  // Without the other one, ours is the finder, and the answer counts.
+  // Pi has ours by now too, and still starts.
+  const { said } = await me.setup([], ["y"]);
+  assert.equal(said.match(named)?.length, 1, said);
+  assert.ok(said.search(named) < said.indexOf("Hide the tools?"), said);
+  assert.match(said, /With hiding, 20 of them leave its view/);
+  assert.match(said, /Your answer about hiding is saved/);
+  assert.doesNotMatch(said, /Hiding is on\./);
+  assert.deepEqual(me.answer(), { hideTools: true });
+  assert.equal(me.settings().packages.length, 1);
+  assert.match(
+    (await me.setup(["--check"])).said,
+    /find_tool in Pi: off, because another one is there, from .*other\.js\. Hiding tools: on once that one is gone\./,
+  );
+  const off = await me.setup(["--hide-tools", "off"]);
+  assert.match(off.said, /other\.js\. .*Your answer about hiding is saved/);
+  await me.setup(["--hide-tools", "on"]);
+
   rmSync(other);
   const alone = await me.setup();
   assert.match(alone.said, /Hiding is on\./);
   assert.doesNotMatch(alone.said, /already has/);
+  assert.match(
+    (await me.setup(["--check"])).said,
+    /find_tool in Pi: on\. Hiding tools: on\./,
+  );
 });
 
 test("an uninstall takes out what setup added and keeps what the person changed since", {
