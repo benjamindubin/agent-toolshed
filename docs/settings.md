@@ -62,9 +62,13 @@ With a [classifier](#search-settings), a search sends it the job, and the name a
 
 A home made from [home-repo-template](../README.md#works-well-with) shows a startup report. Toolshed can add a check to it that tells you when a program you installed is missing from your catalog. The [reference](reference.md#installed-programs) says what it looks at and how to leave a program out.
 
-`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. The report runs the first `toolshed` on your `PATH` that can run. Setup warns you when there is none, or when it is another program. The report itself cannot tell: when another program called `toolshed` comes first and ends without an error, the report says that all is in order. `script/setup --check` finds that. Each later setup asks again with your earlier answer as the default.
+`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. Each later setup asks again with your earlier answer as the default.
 
-A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. If you changed the item since, it stays, and setup says so. The check that version 1.2 added names its config, and the next setup replaces it. If you changed that one, setup tells you when it looks at another catalog. The check looks at the catalog that your search settings name, also when you change them later. It says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
+The report runs the first `toolshed` on your `PATH` that can run. Setup and `script/setup --check` warn you when there is none, or when it is another program. The report itself cannot tell. When another program called `toolshed` comes first and ends without an error, the report says that all is in order.
+
+A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. The check looks at the catalog that your search settings name, also when you change them later. It says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
+
+If you changed the item since, it stays, and setup says so. The check that version 1.2 added names its config, and the next setup replaces it. If you changed that one, setup tells you when it looks at another catalog.
 
 Setup keeps the answer in `$XDG_STATE_HOME/toolshed/setup-check.json`, or `~/.local/state/toolshed/setup-check.json` when XDG is not set. An uninstall removes it.
 
