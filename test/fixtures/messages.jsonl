@@ -144,8 +144,7 @@
 {"key":"setup.startup-check.no-home","kind":"error","text":"The startup check needs a home made from home-repo-template, with a catalog in it, its config.json beside the catalog, and that catalog named in Toolshed's settings.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.missing","kind":"error","text":"You asked for the startup check, but your home does not have it. Run script/setup --startup-check on to add it, or off to stop asking for it.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.stale","kind":"error","text":"The startup check looks at another catalog than the one in Toolshed's settings. Run script/setup --startup-check on to correct it.","file":"lib/messages.mjs"}
-{"key":"setup.startup-check.no-command","kind":"error","text":"The startup check runs the toolshed command, and the one of this folder is not installed. Run script/setup first. If you use --prefix, its bin folder has to be on your PATH.","file":"lib/messages.mjs"}
-{"key":"setup.startup-check.not-on-path","kind":"warning","text":"The startup report does not find this toolshed command. Put /example/bin on your PATH, before any other toolshed.","file":"lib/messages.mjs"}
+{"key":"setup.startup-check.not-on-path","kind":"warning","text":"The startup report does not find Toolshed. If you have not run script/setup yet, run it. Then put /example/bin on your PATH, before any other program called toolshed.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.elsewhere","kind":"error","text":"You changed the startup check in /example/checks.json, so setup leaves it as it is. It still looks at old/config.json. Change that there to new/config.json.","file":"lib/messages.mjs"}
 {"key":"setup.startup-check.flag","kind":"error","text":"--startup-check takes on or off, and no other option","file":"lib/messages.mjs"}
 {"key":"cli.check.installed.needs-config","kind":"error","text":"--installed requires --config","file":"lib/messages.mjs"}

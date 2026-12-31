@@ -56,7 +56,7 @@ With a [classifier](#search-settings), a search sends it the job, and the name a
 
 A home made from [home-repo-template](../README.md#works-well-with) shows a startup report. Toolshed can add a check to it that tells you when a program you installed is missing from your catalog. The [reference](reference.md#installed-programs) says what it looks at and how to leave a program out.
 
-`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. `on` needs the installed command. Each later setup asks again with your earlier answer as the default.
+`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. The report runs the first `toolshed` on your `PATH`. Setup says so when that is not Toolshed. Each later setup asks again with your earlier answer as the default.
 
 A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. If you changed the item since, it stays, and setup says so, also when it still looks at an earlier catalog. The check says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
 

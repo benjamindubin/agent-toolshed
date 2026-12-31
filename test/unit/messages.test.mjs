@@ -1173,7 +1173,6 @@ async function buildRows(t) {
     ["no-home", "error", messages.startupCheckNoHome],
     ["missing", "error", messages.startupCheckMissing],
     ["stale", "error", messages.startupCheckStale],
-    ["no-command", "error", messages.startupCheckNoCommand],
     ["not-on-path", "warning", messages.startupCheckNotOnPath("/example/bin")],
     [
       "elsewhere",

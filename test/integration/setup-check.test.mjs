@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -156,16 +157,80 @@ test("without a person to ask, setup says nothing until there is an answer", asy
   assert.deepEqual(one.read(), START);
 });
 
-test("--startup-check on promises nothing when this Toolshed's command is not installed", async (t) => {
+test("--startup-check on is done for any Toolshed, and warns when the report will not find one", async (t) => {
   const one = await person(t);
-  const link = join(one.home, ".local/bin/toolshed");
-  const without = await one.setup(["--startup-check", "on"]);
-  assert.equal(without.status, 2);
-  assert.match(String(without.stderr), /toolshed command.*script\/setup/);
-  mkdirSync(join(link, ".."), { recursive: true });
+  const bin = join(one.home, "tools");
+  mkdirSync(bin);
+  const link = join(bin, "toolshed");
+  const on = () => one.setup(["--startup-check", "on"], undefined, bin);
+  const missing = await on();
+  assert.equal(missing.status, 0, missing.stderr);
+  assert.equal(one.read().checks.length, 1);
+  assert.match(String(missing.stdout), /does not find.*PATH/);
+
   symlinkSync("/usr/bin/true", link);
-  assert.equal((await one.setup(["--startup-check", "on"])).status, 2);
-  assert.deepEqual(one.read(), START);
+  assert.match(String((await on()).stdout), /does not find.*PATH/);
+
+  // Another checkout of Toolshed does the work as well.
+  const other = join(one.home, "other checkout");
+  save(join(other, "package.json"), { name: "agent-toolshed" });
+  mkdirSync(join(other, "bin"));
+  writeFileSync(join(other, "bin/toolshed"), "#!/bin/sh\n");
+  rmSync(link);
+  symlinkSync(join(other, "bin/toolshed"), link);
+  assert.doesNotMatch(String((await on()).stdout), /PATH/);
+});
+
+test("a first setup gives no false warning about the PATH", async (t) => {
+  const one = await person(t);
+  const bin = join(one.home, ".local/bin");
+  const { status, stdout } = await one.setup([], "y", bin);
+  assert.equal(status, 0);
+  assert.equal(one.read().checks.length, 1);
+  assert.doesNotMatch(String(stdout), /PATH/);
+});
+
+test("a check that the person changed is followed over two moves of the catalog", async (t) => {
+  const one = await person(t);
+  await one.setup([], "y");
+  /** @param {string} folder */
+  const move = (folder) => {
+    for (const name of ["config.json", "catalog.json"])
+      save(
+        join(one.repo, folder, name),
+        JSON.parse(readFileSync(join(one.repo, "toolshed", name), "utf8")),
+      );
+    save(join(one.home, ".config/toolshed/settings.json"), {
+      catalog: join(one.repo, folder, "catalog.json"),
+    });
+  };
+  /** @param {string} config */
+  const edit = (config) => {
+    const { checks, ...rest } = one.read();
+    checks[0].message = "A program is unlisted.";
+    checks[0].command = [...checks[0].command.slice(0, -1), config];
+    save(one.file, { ...rest, checks });
+  };
+  move("second");
+  edit("second/config.json");
+  assert.equal((await one.setup(["--check"])).status, 0);
+  // The whole path is the same place.
+  edit(join(one.repo, "second/config.json"));
+  assert.equal((await one.setup(["--check"])).status, 0);
+  // In a shell line of the person's own, setup cannot tell which catalog it is.
+  const { checks, ...rest } = one.read();
+  const command = ["sh", "-c", "toolshed check --installed --config $MINE"];
+  save(one.file, { ...rest, checks: [{ ...checks[0], command }] });
+  assert.equal((await one.setup(["--check"])).status, 0);
+  save(one.file, { ...rest, checks });
+  edit("second/config.json");
+  move("third");
+  const late = await one.setup(["--check"]);
+  assert.equal(late.status, 2);
+  assert.match(
+    String(late.stderr),
+    /second\/config\.json.*third\/config\.json/,
+  );
 });
 
 test("--startup-check on and off answer without the question", async (t) => {
@@ -288,7 +353,10 @@ test("setup says when the startup report will not find the command", async (t) =
   symlinkSync("/usr/bin/true", join(other, "toolshed"));
   const path = `${other}:${bin}`;
   const hidden = await one.setup(["--startup-check", "on"], undefined, path);
-  assert.match(String(hidden.stdout), /before any other toolshed/);
+  assert.match(
+    String(hidden.stdout),
+    /before any other program called toolshed/,
+  );
 });
 
 test("setup --check says when a wanted check is missing", async (t) => {
