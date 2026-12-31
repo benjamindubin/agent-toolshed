@@ -220,7 +220,37 @@ test("--installed needs a config", async (t) => {
   const args = ["check", "--installed", "--questions", "--catalog", "x.json"];
   const { status, stderr } = mac.run(toolshed, args);
   assert.equal(status, 2);
-  assert.match(stderr, /--installed requires --config/);
+  assert.match(stderr, /--installed with --catalog requires --config/);
+  const bare = mac.run(toolshed, ["check", "--installed"]);
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /requires --config, or a catalog in/);
+});
+
+test("without --config, --installed takes the config beside the catalog of the settings", async (t) => {
+  const it = await computer(t);
+  await it.formula("gifsicle", true);
+  await it.catalog([], { leftOut: { gifsicle: "Only my scripts use it" } });
+  const settings = join(it.env.XDG_CONFIG_HOME, "toolshed/settings.json");
+  mkdirSync(dirname(settings), { recursive: true });
+  const env = { PATH: `${it.env.PATH}:${join(it.brew, "bin")}` };
+  const check = (/** @type {string[]} */ ...more) =>
+    it.run(toolshed, ["check", "--installed", ...more], env);
+  await writeJson(settings, { catalog: join(it.dir, "catalog.json") });
+  assert.equal(check().status, 0, check().stderr);
+  await it.catalog([]);
+  const found = check();
+  assert.equal(found.status, 1);
+  assert.match(found.stderr, /gifsicle is installed/);
+  assert.ok(found.stderr.includes(it.config));
+  // A catalog on the command line has nothing to do with the one in the settings.
+  const named = check("--catalog", join(it.dir, "catalog.json"));
+  assert.equal(named.status, 2);
+  assert.match(named.stderr, /--installed with --catalog requires --config/);
+  // Not as if all was listed.
+  await writeJson(settings, { catalog: join(it.dir, "gone/catalog.json") });
+  const gone = check();
+  assert.equal(gone.status, 2);
+  assert.match(gone.stderr, /gone\/config\.json/);
 });
 
 test("what the config leaves out on purpose is not named, by its package or its program", async (t) => {

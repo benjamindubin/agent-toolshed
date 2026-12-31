@@ -1209,6 +1209,7 @@ async function buildRows(t) {
 
   for (const [key, kind, text] of /** @type {const} */ ([
     ["needs-config", "error", messages.installedNeedsConfig],
+    ["catalog-needs-config", "error", messages.installedCatalogNeedsConfig],
     ["not-listed", "check", messages.installedNotListed("notes", ["a", "b"])],
     ["advice", "check", messages.installedAdvice('"/example/config.json"')],
   ]))

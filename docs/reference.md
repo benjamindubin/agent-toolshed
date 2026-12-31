@@ -187,7 +187,7 @@ Check without `--catalog` validates the inputs. With `--catalog`, it compares th
 
 ### Installed programs
 
-`toolshed check --installed --config FILE` names each package or program that you installed and that no entry calls. It exits with status `1` when there is one. It reads links and the records of package managers, and starts no program.
+`toolshed check --installed --config FILE` names each package or program that you installed and that no entry calls. Without `--config` it takes the `config.json` beside the `catalog` in your [settings](settings.md#search-settings). It exits with status `1` when there is one. It reads links and the records of package managers, and starts no program.
 
 | It looks at                                                         | Where                                                               |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------- |

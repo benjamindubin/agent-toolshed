@@ -83,6 +83,30 @@ async function person(
   };
 }
 
+/** Names another catalog in the settings, with its config beside it.
+ * @param {{home: string, repo: string}} one @param {string} folder @param {object} [more] */
+function move({ home, repo }, folder, more = {}) {
+  for (const name of ["config.json", "catalog.json"])
+    save(join(repo, folder, name), {
+      ...JSON.parse(readFileSync(join(repo, "toolshed", name), "utf8")),
+      ...(name === "config.json" ? more : {}),
+    });
+  save(join(home, ".config/toolshed/settings.json"), {
+    catalog: join(repo, folder, "catalog.json"),
+  });
+}
+
+/** Leaves the check as version 1.2 added it: it names its config.
+ * @param {{home: string, file: string, read: () => any}} one @param {string} config */
+function asBefore({ home, file, read }, config) {
+  const { checks, ...rest } = read();
+  const added = checks.at(-1);
+  added.command = ["toolshed", "check", "--installed", "--config", config];
+  save(file, { ...rest, checks });
+  const kept = join(home, ".local/state/toolshed/setup-check.json");
+  save(kept, { ...JSON.parse(readFileSync(kept, "utf8")), check: added });
+}
+
 /** Runs the check that setup added, as the startup report does. @param {string} repo @param {string[]} command @param {string} home @param {string} PATH */
 const runs = (repo, [program = "", ...args], home, PATH) =>
   spawnSync(program, args, {
@@ -193,17 +217,7 @@ test("a first setup gives no false warning about the PATH", async (t) => {
 test("a check that the person changed is followed over two moves of the catalog", async (t) => {
   const one = await person(t);
   await one.setup([], "y");
-  /** @param {string} folder */
-  const move = (folder) => {
-    for (const name of ["config.json", "catalog.json"])
-      save(
-        join(one.repo, folder, name),
-        JSON.parse(readFileSync(join(one.repo, "toolshed", name), "utf8")),
-      );
-    save(join(one.home, ".config/toolshed/settings.json"), {
-      catalog: join(one.repo, folder, "catalog.json"),
-    });
-  };
+  asBefore(one, "toolshed/config.json");
   /** @param {string} config */
   const edit = (config) => {
     const { checks, ...rest } = one.read();
@@ -211,7 +225,7 @@ test("a check that the person changed is followed over two moves of the catalog"
     checks[0].command = [...checks[0].command.slice(0, -1), config];
     save(one.file, { ...rest, checks });
   };
-  move("second");
+  move(one, "second");
   edit("second/config.json");
   assert.equal((await one.setup(["--check"])).status, 0);
   // The whole path is the same place.
@@ -224,7 +238,7 @@ test("a check that the person changed is followed over two moves of the catalog"
   assert.equal((await one.setup(["--check"])).status, 0);
   save(one.file, { ...rest, checks });
   edit("second/config.json");
-  move("third");
+  move(one, "third");
   const late = await one.setup(["--check"]);
   assert.equal(late.status, 2);
   assert.match(
@@ -292,28 +306,55 @@ test("uninstall goes to its end when setup's own record cannot be read", async (
   assert.equal(existsSync(join(one.home, ".local/bin/toolshed")), false);
 });
 
-test("the startup check follows the person to another catalog", async (t) => {
+test("the check looks at the catalog of the settings, also in the person's own words and after a move", async (t) => {
+  const one = await person(t);
+  await one.setup([], "y");
+  const own = { ...one.read().checks[0], name: "Mine", message: "Look." };
+  save(one.file, { ...START, checks: [own] });
+  const bin = join(one.home, ".local/bin");
+  writeFileSync(join(bin, "notes"), "#!/bin/sh\n", { mode: 0o755 });
+  const node = join(one.home, "node-only");
+  mkdirSync(node);
+  symlinkSync(process.execPath, join(node, "node"));
+  const status = () =>
+    runs(one.repo, own.command, one.home, `${bin}:${node}:/usr/bin:/bin`)
+      .status;
+  assert.equal(status(), 1);
+  move(one, "new", { leftOut: { notes: "Only for me" } });
+  assert.equal(status(), 0);
+  assert.equal((await one.setup(["--check"])).status, 0);
+  assert.doesNotMatch(String((await one.setup([])).stdout), /still looks at/);
+  assert.deepEqual(one.read().checks, [own]);
+});
+
+test("the next setup lets a check of version 1.2 follow the settings too", async (t) => {
+  const one = await person(t);
+  await one.setup([], "y");
+  const now = one.read();
+  asBefore(one, "toolshed/config.json");
+  await one.setup([]);
+  assert.deepEqual(one.read(), now);
+  await one.setup(["--uninstall"]);
+  assert.deepEqual(one.read(), START);
+});
+
+test("a check of version 1.2 is followed to another catalog", async (t) => {
   const one = await person(t, { checks: { ...START, checks: [OWN] } });
   await one.setup([], "y");
-  for (const name of ["config.json", "catalog.json"])
-    save(
-      join(one.repo, "new", name),
-      JSON.parse(readFileSync(join(one.repo, "toolshed", name), "utf8")),
-    );
-  save(join(one.home, ".config/toolshed/settings.json"), {
-    catalog: join(one.repo, "new/catalog.json"),
-  });
+  const { checks: added } = one.read();
+  asBefore(one, "toolshed/config.json");
+  assert.equal((await one.setup(["--check"])).status, 0);
+  move(one, "new");
   const stale = await one.setup(["--check"]);
   assert.equal(stale.status, 2);
   assert.match(String(stale.stderr), /another catalog.*--startup-check on/);
   assert.equal((await one.setup(["--startup-check", "on"])).status, 0);
   const { checks } = one.read();
-  assert.deepEqual(checks[0], OWN);
-  assert.equal(checks.length, 2);
-  assert.equal(checks[1].command.at(-1), "new/config.json");
+  assert.deepEqual(checks, added);
   assert.equal((await one.setup(["--check"])).status, 0);
   // One that the person changed is theirs.
-  checks[1].name = "Mine";
+  asBefore(one, "new/config.json");
+  checks[1] = { ...one.read().checks[1], name: "Mine" };
   save(one.file, { ...START, checks });
   save(join(one.home, ".config/toolshed/settings.json"), {
     catalog: join(one.repo, "toolshed/catalog.json"),

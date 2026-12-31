@@ -62,15 +62,19 @@ With a [classifier](#search-settings), a search sends it the job, and the name a
 
 A home made from [home-repo-template](../README.md#works-well-with) shows a startup report. Toolshed can add a check to it that tells you when a program you installed is missing from your catalog. The [reference](reference.md#installed-programs) says what it looks at and how to leave a program out.
 
-`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. The report runs the first `toolshed` on your `PATH` that can run. Setup warns you when there is none, or when it is another program. Each later setup asks again with your earlier answer as the default.
+`script/setup` asks about it in a terminal when the `catalog` in your [search settings](#search-settings) is in such a home, with its `config.json` beside it. Without your yes, nothing is added. `script/setup --startup-check on` and `--startup-check off` answer without the question. Each later setup asks again with your earlier answer as the default.
 
-A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. If you changed the item since, it stays, and setup says so, also when it still looks at an earlier catalog. The check says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
+The report runs the first `toolshed` on your `PATH` that can run. Setup and `script/setup --check` warn you when there is none, or when it is another program. The report itself cannot tell. When another program called `toolshed` comes first and ends without an error, the report says that all is in order.
+
+A yes adds one item to `checks` in `.pi/extensions/startup-report/checks.json`, and your other checks stay as they are. A no, `--startup-check off` and `--uninstall` take it out. The check looks at the catalog that your search settings name, also when you change them later. It says nothing when every program has an entry or is left out. When the report cannot start Toolshed, it says that the check did not answer.
+
+If you changed the item since, it stays, and setup says so. The check that version 1.2 added names its config, and the next setup replaces it. If you changed that one, setup tells you when it looks at another catalog.
 
 Setup keeps the answer in `$XDG_STATE_HOME/toolshed/setup-check.json`, or `~/.local/state/toolshed/setup-check.json` when XDG is not set. An uninstall removes it.
 
 ## Catalog settings
 
-There is no default config or catalog path. Pass `--config FILE` to build or check. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. Neither do `find`, `show`, and `sources` when installed packages offer [entries](reference.md#package-entries). The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
+There is no default config or catalog path. Pass `--config FILE` to build or check. Without a config, `check --installed` takes the `config.json` beside the catalog that the `catalog` setting names, and `check --catalog FILE --questions` needs none. Pass `--catalog FILE` to find, show, or inspect sources, or name the catalog once with the `catalog` key of the [search settings](#search-settings). `find --tools FILE` needs no catalog. Neither do `find`, `show`, and `sources` when installed packages offer [entries](reference.md#package-entries). The config selects the source files and their adapters. Relative source paths start at the directory of the supplied config path.
 
 The default build format is JSON. Set `--format markdown` to change it for a build or comparison. Build writes to standard output unless you give it `--output FILE`. A comparison needs the format used to build the file.
 
@@ -114,7 +118,7 @@ If you want no classifier, set `"classifier": null`. Setup then no longer mentio
 
 ## Search settings
 
-`find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` and `packageEntries` keys of the default file, and accept no `--settings`. `build` and `check` without `--questions` do not read search settings.
+`find` and `check --questions` read `$XDG_CONFIG_HOME/toolshed/settings.json`, or `~/.config/toolshed/settings.json` when XDG is not set. Use `--settings FILE` for a different file. A missing default file, an omitted classifier, or `"classifier": null` uses offline keyword search. Without `--catalog`, `show` and `sources` read only the `catalog` and `packageEntries` keys of the default file, and accept no `--settings`. `check --installed` reads these two keys too: `packageEntries`, and without `--config` also `catalog`. `build` reads no search settings, and any other `check` without `--questions` reads none.
 
 | Key                      | Meaning                                                                                                                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
