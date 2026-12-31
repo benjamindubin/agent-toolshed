@@ -5,7 +5,7 @@
     "typescript": "7.0.2"
   },
   "name": "agent-toolshed",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Helps Pi and other agents find the right tool for a job among their tools and your programs, and shows how to call it.",
   "type": "module",
   "license": "MIT",

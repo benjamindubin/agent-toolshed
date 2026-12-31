@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.0] - 2026-12-30
 
 - When no tool fits a job, `find` prints none and exits with status 1. Its message says so first and names the nearest entry without its call. `find_tool` answers the same way. Before, both gave that entry with its call.
 - A search by words needs two words that a tool and the job share, unless the job has only one. In our [measurement](docs/how-well-it-finds.md), no right tool was lost.
