@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Toolshed names itself to a relay in the header `x-broker-run`, so that the relay's log can say who asked.
 - `script/setup --hide-tools` finds a command that you installed with `--prefix`, also when it is not on your `PATH`. Before, it made a second link in `~/.local/bin`.
 - `script/setup --uninstall` removes every link to its clone that setup made. Before, a second one could stay.
 - The startup check looks at the catalog that your settings name. Before, a check that you had reworded stayed with the old catalog after you moved to another one, and the startup report could say that all was in order. The next `script/setup` replaces the check that version 1.2 added. If you changed that one, it stays, and setup tells you when it looks at another catalog.
