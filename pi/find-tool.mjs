@@ -64,9 +64,11 @@ function readObject(path) {
   }
 }
 
+const settingsFile = () => join(dirname(searchSettingsPath()), "pi.json");
+
 /** The settings of this extension. A value of the wrong kind counts as absent. */
 export function settings() {
-  const own = readObject(join(dirname(searchSettingsPath()), "pi.json"));
+  const own = readObject(settingsFile());
   const followUps = Array.isArray(own.followUps) ? own.followUps : [];
   return {
     // Up to version 1.1 this setting was called `enabled`.
@@ -448,6 +450,9 @@ export default function findTool(pi) {
         // The classifier gave no answer, so nothing has judged these. The calls stay out.
         const why = said
           .replace(messages.findNamesHint, messages.finderNamesHint)
+          .replace(messages.classifierWaitHint, () =>
+            messages.finderWaitHint(safeText(settingsFile())),
+          )
           .replace(/^toolshed: /u, "");
         const names = out.split("\n").filter(Boolean);
         return answer(

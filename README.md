@@ -66,7 +66,7 @@ Toolshed only answers. It never runs a tool, installs one, or gives permission t
 
 Pi already keeps the tools of MCP servers out of the model's view and lets the model search them by words. If you use only those, hiding saves you little or nothing. The search is then the difference. In our test with 120 jobs that a model wrote, the right tool was among the three shown for 98% with a classifier, 88% by words and 82% with Pi's own search.
 
-`find_tool` covers everything else as well: the tools of other extensions, your programs, and a search by meaning when you have a classifier. It takes the place of Pi's optional search, `tool_search`, which leaves the model's view so that there is one search and not two. If `find_tool` cannot work, for example because Toolshed's settings cannot be read, `tool_search` is back and no tool is hidden.
+`find_tool` covers everything else as well: the tools of other extensions, your programs, and a search by meaning when you have a classifier. It takes the place of Pi's optional search, `tool_search`, which leaves the model's view so that there is one search and not two. If `find_tool` cannot work, for example because Toolshed's settings cannot be read, no tool is hidden, and `tool_search` is back in view if you use it.
 
 With hiding on, Pi's own tools for files and commands stay in view. A hidden tool stays active, and the model calls it through Pi's `codemode`. A package can ask for a tool of its own to stay in view, and you can [change that, add others, or leave out a model](docs/settings.md#the-finder-for-pi).
 

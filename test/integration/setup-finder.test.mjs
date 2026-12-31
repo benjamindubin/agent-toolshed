@@ -214,6 +214,36 @@ test("setup also asks someone whom hiding saves nothing", {
   assert.equal(me.settings()?.packages.length, 1);
 });
 
+for (const [answer, says] of /** @type {const} */ ([
+  ["on", /tell your agent there: Choose which of my tools stay in view/],
+  ["off", /Hiding is off\./],
+]))
+  test(`--hide-tools ${answer} as the first setup installs the command and the skill too`, {
+    skip,
+  }, async (t) => {
+    const me = await person(t);
+    const first = await me.setup(["--hide-tools", answer], []);
+    assert.equal(first.status, 0, first.said);
+    assert.match(first.said, says);
+    assert.doesNotMatch(first.said, /\[y\/N\]/);
+    assert.ok(existsSync(join(me.home, ".local/bin/toolshed")));
+    assert.ok(existsSync(join(me.home, ".pi/agent/skills/toolshed-authoring")));
+    assert.equal(me.answer().hideTools, answer === "on");
+    assert.equal((await me.setup(["--check"])).status, 0);
+  });
+
+test("without the skill, setup does not send the person to it", {
+  skip,
+}, async (t) => {
+  const me = await person(t);
+  await me.setup();
+  await me.setup(["--skills", "off"]);
+  const { said } = await me.setup(["--hide-tools", "on"]);
+  assert.match(said, /Hiding is on\./);
+  assert.doesNotMatch(said, /Choose which of my tools/);
+  assert.match(said, /--skills on/);
+});
+
 test("without a terminal, setup adds the finder, hides nothing unasked, and applies an earlier answer again", {
   skip,
 }, async (t) => {
@@ -511,14 +541,25 @@ test("--hide-tools on works before Pi was ever started", {
   rmSync(join(me.home, ".pi"), { recursive: true });
   assert.match((await me.setup(["--hide-tools", "on"])).said, /Hiding is on\./);
   assert.deepEqual(me.settings().defaultTools, ["+codemode"]);
+  assert.ok(existsSync(join(me.home, ".local/bin/toolshed")));
+  assert.ok(existsSync(join(me.home, ".pi/agent/skills/toolshed-authoring")));
+});
+
+test("--hide-tools off as the first setup keeps the answer when Pi is not there", async (t) => {
+  const me = await person(t, { pi: "exit 1" });
+  rmSync(join(me.home, ".pi"), { recursive: true });
+  const { status, said } = await me.setup(["--hide-tools", "off"]);
+  assert.equal(status, 0, said);
+  assert.equal(me.answer()?.hideTools, false);
+  assert.ok(existsSync(join(me.home, ".local/bin/toolshed")));
 });
 
 test("an uninstall works without the command's link", { skip }, async (t) => {
   const me = await person(t);
   await me.setup(["--hide-tools", "on"]);
-  await me.setup(["--skills", "on"]);
   const skill = join(me.home, ".pi/agent/skills/toolshed-authoring");
   assert.ok(lstatSync(skill).isSymbolicLink());
+  rmSync(join(me.home, ".local/bin/toolshed"));
   const { status, said } = await me.setup(["--uninstall"]);
   assert.equal(status, 0, said);
   assert.match(said, /what setup added/);

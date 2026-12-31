@@ -1120,7 +1120,12 @@ async function buildRows(t) {
       messages.setupCatalogLeft("/example/catalog.json"),
     ],
     ["question", "setup", messages.setupQuestion(false)],
-    ["on", "setup", messages.setupFinderOn("/example/settings.json")],
+    ["on", "setup", messages.setupFinderOn("/example/settings.json", true)],
+    [
+      "on-no-skill",
+      "setup",
+      messages.setupFinderOn("/example/settings.json", false),
+    ],
     ["changes", "setup", messages.setupChanges("/example/settings.json")],
     ["no-reply", "setup", messages.setupNoReply],
     [
@@ -1166,6 +1171,7 @@ async function buildRows(t) {
     ["no-reply", "setup", messages.startupCheckNoReply],
     ["no-home", "error", messages.startupCheckNoHome],
     ["missing", "error", messages.startupCheckMissing],
+    ["stale", "error", messages.startupCheckStale],
     ["flag", "error", messages.startupCheckFlag],
   ]))
     record(`setup.startup-check.${key}`, kind, text, "lib/messages.mjs");
@@ -1176,6 +1182,12 @@ async function buildRows(t) {
     ["advice", "check", messages.installedAdvice('"/example/config.json"')],
   ]))
     record(`cli.check.installed.${key}`, kind, text, "lib/messages.mjs");
+  record(
+    "finder.wait-hint",
+    "info",
+    messages.finderWaitHint("/example/pi.json"),
+    "lib/messages.mjs",
+  );
   record(
     "finder.names-hint",
     "info",

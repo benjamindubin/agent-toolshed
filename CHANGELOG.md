@@ -12,7 +12,8 @@
 - `texts` in `pi.json` can also replace a tool's rules and the whole form of a field, and `listTools` leaves out Pi's list of tools. Both shorten the start of a session.
 - The setting `named` also takes the ID of a command-line program's entry. The start of a Pi session then shows its call.
 - Setup adds `find_tool` to Pi whatever you answer about hiding tools. Before, a no left it out. Run `script/setup` again to get it. Your earlier answer about hiding is kept. Its setting in `pi.json` is now `hideTools`, and `enabled` still counts when `hideTools` is absent.
-- Pi's own `tool_search` leaves the model's view, because `find_tool` takes its place. It is back when `find_tool` cannot work.
+- Pi's own `tool_search`, if you use it, leaves the model's view, because `find_tool` takes its place. It is back when `find_tool` cannot work.
+- `script/setup --hide-tools on` or `off` as the very first setup installs the command and the skill too. Before, it set up only the finder.
 - `find_tool` works without `codemode`. It then puts the tool that it found in view for the next step.
 - `find_tool` waits up to 15 seconds for a classifier. Before, it waited 3. `waitSeconds` changes that.
 - [Connect a classifier](docs/settings.md#connect-a-classifier) says what a classifier changes, what it needs and what is sent to it. Setup points there in one line while you have none.

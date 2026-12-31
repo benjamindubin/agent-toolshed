@@ -212,6 +212,38 @@ test("uninstall goes to its end when setup's own record cannot be read", async (
   assert.equal(existsSync(join(one.home, ".local/bin/toolshed")), false);
 });
 
+test("the startup check follows the person to another catalog", async (t) => {
+  const one = await person(t, { checks: { ...START, checks: [OWN] } });
+  await one.setup([], "y");
+  for (const name of ["config.json", "catalog.json"])
+    save(
+      join(one.repo, "new", name),
+      JSON.parse(readFileSync(join(one.repo, "toolshed", name), "utf8")),
+    );
+  save(join(one.home, ".config/toolshed/settings.json"), {
+    catalog: join(one.repo, "new/catalog.json"),
+  });
+  const stale = await one.setup(["--check"]);
+  assert.equal(stale.status, 2);
+  assert.match(String(stale.stderr), /another catalog.*--startup-check on/);
+  assert.equal((await one.setup(["--startup-check", "on"])).status, 0);
+  const { checks } = one.read();
+  assert.deepEqual(checks[0], OWN);
+  assert.equal(checks.length, 2);
+  assert.equal(checks[1].command.at(-1), "new/config.json");
+  assert.equal((await one.setup(["--check"])).status, 0);
+  // One that the person changed is theirs.
+  checks[1].name = "Mine";
+  save(one.file, { ...START, checks });
+  save(join(one.home, ".config/toolshed/settings.json"), {
+    catalog: join(one.repo, "toolshed/catalog.json"),
+  });
+  await one.setup(["--startup-check", "on"]);
+  assert.deepEqual(one.read().checks, checks);
+  await one.setup(["--uninstall"]);
+  assert.deepEqual(one.read().checks, checks);
+});
+
 test("setup --check says when a wanted check is missing", async (t) => {
   const one = await person(t);
   await one.setup([], "y");

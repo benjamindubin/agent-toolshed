@@ -2,6 +2,7 @@
 // a broken catalog and a reload. A small stand-in plays Pi.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { compile } from "../../lib/catalog.mjs";
@@ -541,6 +542,28 @@ test("the catalog's entry wins in the finder too, and packageEntries turns the e
   );
   assert.match(await pi.ask("water the plants"), /^No tool fits\./);
   assert.doesNotMatch(await pi.ask("sprinkler"), /full tank/);
+});
+
+test("when the classifier is too slow, the finder names the setting that a person of Pi can change", async (t) => {
+  const pi = await load(t, { tools: [tool("garden_water", "Water plants.")] });
+  const server = createServer(() => {}); // It takes the question and never answers.
+  await new Promise((done) => server.listen(0, "127.0.0.1", () => done(null)));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const { port } = /** @type {import("node:net").AddressInfo} */ (
+    server.address()
+  );
+  writeFileSync(
+    join(pi.dir, "toolshed/settings.json"),
+    `{"classifier":{"url":"http://127.0.0.1:${port}","model":"example-model"}}`,
+  );
+  writeFileSync(join(pi.dir, "toolshed/pi.json"), '{"waitSeconds":0.3}');
+  const said = await pi.ask("water the plants");
+  assert.match(said, /did not answer within 0\.3 seconds/);
+  assert.match(said, /waitSeconds in .*pi\.json/);
+  assert.doesNotMatch(said, /--wait/);
 });
 
 test("when the classifier gives no answer, the finder says so first and names tools without their calls", async (t) => {

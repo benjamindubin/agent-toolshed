@@ -122,6 +122,19 @@ test("an entry that the package brings itself counts", async (t) => {
   assert.equal(mac.check().status, 0);
 });
 
+test("a package's entry does not count when an entry of the person's own hides it from the search", async (t) => {
+  const mac = await computer(t);
+  program(join(mac.own, "photos"));
+  await mac.catalog([{ ...entry("calendar export"), id: "export" }]);
+  const file = join(mac.env.XDG_DATA_HOME, "toolshed/entries/photos.json");
+  const own = { ...entry("photos export"), id: "export" };
+  const schema = "toolshed.declarations.v1";
+  await writeJson(file, { schema, entries: [own] });
+  assert.deepEqual(named(mac.check()), ["photos"]);
+  await writeJson(file, { schema, entries: [{ ...own, id: "photos-export" }] });
+  assert.equal(mac.check().status, 0);
+});
+
 test("only what the person chose is looked at, and nothing is started", async (t) => {
   const mac = await computer(t);
   await mac.formula("asked-for", true);
