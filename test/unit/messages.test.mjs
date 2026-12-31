@@ -1074,6 +1074,11 @@ async function buildRows(t) {
     ],
     ["requires", "info", messages.finderRequires("A watering can")],
     ["changes", "info", messages.finderChanges("The soil gets wet")],
+    [
+      "not-alone",
+      "warning",
+      messages.finderNotAlone("/example/other-finder.ts"),
+    ],
     ["nothing", "info", messages.finderNothing],
     ["server-absent", "info", messages.finderServerAbsent("garden")],
     [
@@ -1137,6 +1142,12 @@ async function buildRows(t) {
       messages.setupChanges("/example/settings.json", true),
     ],
     ["no-reply", "setup", messages.setupNoReply],
+    ["answer-waits", "setup", messages.setupAnswerWaits],
+    [
+      "waits",
+      "setup",
+      messages.setupFinderWaits("/example/other-finder.ts", true),
+    ],
     [
       "removed-rest",
       "setup",
