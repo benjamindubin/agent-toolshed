@@ -175,7 +175,7 @@ test("--startup-check on is done for any Toolshed, and warns when the report wil
   const other = join(one.home, "other checkout");
   save(join(other, "package.json"), { name: "agent-toolshed" });
   mkdirSync(join(other, "bin"));
-  writeFileSync(join(other, "bin/toolshed"), "#!/bin/sh\n");
+  writeFileSync(join(other, "bin/toolshed"), "#!/bin/sh\n", { mode: 0o755 });
   rmSync(link);
   symlinkSync(join(other, "bin/toolshed"), link);
   assert.doesNotMatch(String((await on()).stdout), /PATH/);
