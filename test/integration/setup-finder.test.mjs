@@ -144,7 +144,7 @@ test("setup counts, says what hiding saves, asks, and a yes and a no do what the
   assert.ok(now > then && saved === now - then);
   assert.match(yes.said, /Not counted, because there was no answer: broken\./);
   assert.equal(yes.said.match(/Hide the tools\? \[y\/N\]/g)?.length, 2);
-  assert.deepEqual(me.answer(), { enabled: true });
+  assert.deepEqual(me.answer(), { hideTools: true });
   assert.equal(me.settings().packages.length, 1);
   assert.deepEqual(
     [me.settings().theme, me.settings().defaultTools],
@@ -152,7 +152,7 @@ test("setup counts, says what hiding saves, asks, and a yes and a no do what the
   );
   assert.match(
     (await me.setup(["--check"])).said,
-    /Hiding tools in Pi: on\. Catalog: none\. Search: by words\./,
+    /find_tool in Pi: on\. Hiding tools: on\. Catalog: none\. Search: by words\./,
   );
 
   // The next session of this Pi starts that way.
@@ -186,9 +186,15 @@ test("setup counts, says what hiding saves, asks, and a yes and a no do what the
   const again = await me.setup([], ["n"]);
   assert.ok(again.said.includes(figures[0]), again.said);
   assert.match(again.said, /Hide the tools\? \[Y\/n\]/);
-  assert.deepEqual(me.answer(), { enabled: false });
-  assert.deepEqual(me.settings(), { theme: "dark", packages: [] });
-  assert.match((await me.setup(["--check"])).said, /Hiding tools in Pi: off\./);
+  assert.deepEqual(me.answer(), { hideTools: false });
+  // The finder stays. Only what hiding needs goes.
+  const { packages, ...rest } = me.settings();
+  assert.equal(packages.length, 1);
+  assert.deepEqual(rest, { theme: "dark" });
+  assert.match(
+    (await me.setup(["--check"])).said,
+    /find_tool in Pi: on\. Hiding tools: off\..*Search: by words\./,
+  );
 });
 
 test("setup also asks someone whom hiding saves nothing", {
@@ -204,11 +210,11 @@ test("setup also asks someone whom hiding saves nothing", {
   // The finder and codemode are part of the cost: a few hundred tokens each.
   assert.ok(Number(said.match(/about (\d+) tokens more/)?.[1]) > 500, said);
   assert.match(said, /Hide the tools\? \[y\/N\]/);
-  assert.deepEqual(me.answer(), { enabled: false });
-  assert.equal(me.settings()?.packages, undefined);
+  assert.deepEqual(me.answer(), { hideTools: false });
+  assert.equal(me.settings()?.packages.length, 1);
 });
 
-test("without a terminal nothing is asked, and an earlier answer is applied again", {
+test("without a terminal, setup adds the finder, hides nothing unasked, and applies an earlier answer again", {
   skip,
 }, async (t) => {
   const me = await person(t, { tools: true });
@@ -217,7 +223,9 @@ test("without a terminal nothing is asked, and an earlier answer is applied agai
     first.said,
     /Run script\/setup in a terminal to see what that saves/,
   );
-  assert.deepEqual([me.answer(), me.settings()], [null, null]);
+  assert.equal(me.answer(), null);
+  assert.deepEqual(Object.keys(me.settings()), ["packages"]);
+  assert.match((await me.setup(["--check"])).said, /Hiding tools: off\./);
   assert.match((await me.setup(["--hide-tools", "on"])).said, /Hiding is on\./);
   // Pi's settings start afresh, for example on a new computer. The answer stays.
   writeFileSync(me.file, "{}");
@@ -227,7 +235,8 @@ test("without a terminal nothing is asked, and an earlier answer is applied agai
     (await me.setup(["--hide-tools", "off"])).said,
     /Hiding is off\./,
   );
-  assert.deepEqual(me.settings(), { packages: [] });
+  assert.deepEqual(Object.keys(me.settings()), ["packages"]);
+  assert.equal(me.settings().packages.length, 1);
 });
 
 test("an uninstall takes out what setup added and keeps what the person changed since", {
@@ -264,7 +273,7 @@ for (const [
   ["codemode", { codemode: true }],
   ["both", { package: true, codemode: true }],
 ]))
-  test(`${had} that the person had stays after a no, in a settings file that is a link`, {
+  test(`${had} that the person had stays after a no and an uninstall, in a settings file that is a link`, {
     skip,
   }, async (t) => {
     const me = await person(t, {
@@ -285,6 +294,9 @@ for (const [
     assert.equal(me.settings().packages.length, 1);
     assert.equal(me.settings().defaultTools.at(-1), "+codemode");
     await me.setup(["--hide-tools", "off"]);
+    assert.equal(me.settings().packages.length, 1);
+    assert.deepEqual(me.settings().defaultTools, before.defaultTools);
+    await me.setup(["--uninstall"]);
     assert.deepEqual({ packages: [], ...before }, me.settings());
     assert.ok(lstatSync(me.file).isSymbolicLink());
   });
@@ -328,15 +340,32 @@ test("an uninstall also takes back the answer, and keeps settings the person wro
   writeFileSync(own, JSON.stringify({ tools: 5 }));
   await me.setup(["--hide-tools", "on"]);
   await me.setup(["--hide-tools", "off"]);
-  assert.deepEqual(me.answer(), { tools: 5, enabled: false });
+  assert.deepEqual(me.answer(), { tools: 5, hideTools: false });
   await me.setup(["--uninstall"]);
   assert.deepEqual(me.answer(), { tools: 5 });
   await me.setup();
-  writeFileSync(own, JSON.stringify({ enabled: false }));
+  writeFileSync(own, JSON.stringify({ hideTools: false }));
   await me.setup(["--hide-tools", "off"]);
   await me.setup(["--uninstall"]);
-  assert.deepEqual(me.answer(), { enabled: false });
+  assert.deepEqual(me.answer(), { hideTools: false });
 });
+
+for (const [answer, more] of /** @type {const} */ ([
+  ["yes", { packages: 1, defaultTools: ["+codemode"] }],
+  ["no", { packages: 1, defaultTools: undefined }],
+]))
+  test(`the ${answer} of an earlier version is kept, and moves to the new setting`, {
+    skip,
+  }, async (t) => {
+    const me = await person(t);
+    const own = join(me.home, ".config/toolshed/pi.json");
+    mkdirSync(dirname(own), { recursive: true });
+    writeFileSync(own, JSON.stringify({ enabled: answer === "yes", tools: 5 }));
+    await me.setup();
+    assert.deepEqual(me.answer(), { tools: 5, hideTools: answer === "yes" });
+    assert.equal(me.settings().packages.length, more.packages);
+    assert.deepEqual(me.settings().defaultTools, more.defaultTools);
+  });
 
 test("setup ends with what to tell an agent, until there is a catalog", async (t) => {
   const me = await person(t);
@@ -533,12 +562,12 @@ test("what the person wrote into Pi's settings later stays, and so do the file's
   assert.equal(lstatSync(me.file).mode & 0o777, 0o644);
 });
 
-test("the question names what a yes changes in Pi, and closing it changes nothing", {
+test("the question names what each answer changes in Pi, and closing it changes nothing", {
   skip,
 }, async (t) => {
   const me = await person(t);
   const names =
-    /packages[\s\S]*codemode[\s\S]*settings\.json[\s\S]*--hide-tools off/;
+    /find_tool[\s\S]*packages[\s\S]*settings\.json[\s\S]*codemode[\s\S]*--hide-tools off[\s\S]*--uninstall/;
   const asked = await me.setup([], ["n"]);
   assert.match(asked.said.split("Hide the tools?")[0] ?? "", names);
   assert.match((await me.setup(["--hide-tools", "on"])).said, names);
@@ -605,7 +634,9 @@ test("--check names what is missing", { skip }, async (t) => {
 });
 
 test("a Pi that cannot start or count does not stop the question", async (t) => {
-  const me = await person(t, { pi: '[ "$1" = --version ]' });
+  const me = await person(t, {
+    pi: '[ "$1" = --version ] || [ "$1" = install ]',
+  });
   const { status, said } = await me.setup([], ["n"]);
   assert.equal(status, 0, said);
   assert.match(
@@ -614,7 +645,7 @@ test("a Pi that cannot start or count does not stop the question", async (t) => 
   );
 });
 
-test("an install that fails says why, and a no takes back what was begun", async (t) => {
+test("an install that fails says why, and a no is kept all the same", async (t) => {
   const me = await person(t, {
     settings: { theme: "dark" },
     pi: 'case "$1" in --version) ;; *) echo "disk full" >&2; exit 1;; esac',
@@ -625,7 +656,8 @@ test("an install that fails says why, and a no takes back what was begun", async
     said: "setup: Pi could not change its packages. disk full",
   });
   assert.equal(me.answer(), null);
-  assert.equal((await me.setup(["--hide-tools", "off"])).status, 0);
+  assert.deepEqual(await me.setup(["--hide-tools", "off"]), failed);
+  assert.deepEqual(me.answer(), { hideTools: false });
   assert.deepEqual(me.settings(), { theme: "dark" });
 });
 

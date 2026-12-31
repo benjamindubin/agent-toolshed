@@ -1,4 +1,9 @@
 #!/usr/bin/env node
-import { main } from "../lib/cli.mjs";
-
-process.exitCode = await main(process.argv.slice(2));
+// Node ends with 1 for an error that nothing catches, and 1 is an answer here, such as a finding of check.
+try {
+  const { main } = await import("../lib/cli.mjs");
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  console.error(`toolshed: ${error instanceof Error ? error.message : error}`);
+  process.exitCode = 2;
+}

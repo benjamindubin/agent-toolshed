@@ -81,12 +81,13 @@
         },
         {
           "name": "check",
-          "does": "Validate inputs, compare a generated file, or check task-question rankings",
+          "does": "Validate inputs, compare a generated file, name installed programs without an entry, or check task-question rankings",
           "options": [
             "--catalog",
             "--config",
             "--format",
             "--questions",
+            "--installed",
             "--rank-bar",
             "--settings"
           ]
@@ -157,8 +158,8 @@
       "default": true
     },
     {
-      "key": "enabled",
-      "question": "Whether the finder for Pi is on, in pi.json",
+      "key": "hideTools",
+      "question": "Whether the finder hides the other tools in Pi, in pi.json",
       "default": false
     },
     {
@@ -212,6 +213,11 @@
       "default": []
     },
     {
+      "key": "listTools",
+      "question": "Whether Pi's system prompt lists the tools in view, in pi.json",
+      "default": true
+    },
+    {
       "key": "tools",
       "question": "The most results of a search in Pi, in pi.json",
       "default": 3
@@ -219,7 +225,7 @@
     {
       "key": "waitSeconds",
       "question": "The longest wait for a classifier in Pi, in pi.json",
-      "default": 3
+      "default": 15
     },
     {
       "key": "serverForms",

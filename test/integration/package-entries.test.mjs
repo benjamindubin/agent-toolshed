@@ -240,7 +240,10 @@ test("a file that cannot be used is named once, and the search goes on", async (
   assert.equal(stdout, "water: sprinkler run BED\n", stderr);
   assert.equal(status, 0);
   const notices = stderr.trimEnd().split("\n");
-  assert.equal(notices.pop(), "toolshed: Keyword search.");
+  assert.equal(
+    notices.pop(),
+    "toolshed: Keyword search, so a tool here may not fit.",
+  );
   const bad = ["broken", "folder", "gone", "other-format", "pipe", "twice"];
   assert.equal(notices.length, bad.length, stderr);
   bad.forEach((name, i) => {
@@ -308,7 +311,7 @@ test("the packageEntries setting turns the entries off", async (t) => {
   assert.deepEqual(run("find", "water"), {
     status: 1,
     stdout: "",
-    stderr: "toolshed: Keyword search.\n",
+    stderr: "toolshed: No tool fits.\n",
   });
   assert.deepEqual(run("show", "water"), {
     status: 1,
@@ -343,7 +346,7 @@ test("a call that names its catalog with --catalog searches that catalog alone",
   assert.deepEqual(run("find", "--catalog", file, "water"), {
     status: 1,
     stdout: "",
-    stderr: "toolshed: Keyword search.\n",
+    stderr: "toolshed: No tool fits.\n",
   });
   assert.equal(run("show", "--catalog", file, "water").stdout, "null\n");
   const listed = run("sources", "--catalog", file);

@@ -16,4 +16,24 @@ On December 28, 2026, the search was tried on 250 tools of five public MCP serve
 
 A request written from a description may use its words, which makes these jobs easier than real ones.
 
+## When no tool does the job
+
+This is where a search by words is weak, and where a classifier helps most.
+
+**Made-up jobs.** On December 30, 2026, the same 250 tools were asked for 60 jobs that none of them does, such as "read my bank balance". A model wrote them, and they are short.
+
+| Search                      | Jobs of 60 where no tool was shown |
+| --------------------------- | ---------------------------------- |
+| With a classifier           | 60                                 |
+| By words                    | 53                                 |
+| By words, up to version 1.1 | 14                                 |
+
+By words, the right tool for the 120 jobs above stays among the three as often as before. A classifier errs too: in an earlier trial with 12 such jobs, it showed a message tool of Slack for "send a text message to my wife".
+
+**Real requests are harder.** We also took 130 real requests from daily use, half of them nine words or longer, on our own catalog. For 38, the classifier said that no tool fits. By words alone, 37 of these 38 still led to a tool. Longer requests share more words with some description. So without a classifier, read a result as a suggestion, and check that it does the whole job. The answer says this too. To avoid most of it, [connect a classifier](settings.md#connect-a-classifier).
+
+These 38 were judged by the classifier itself and not by a person, so the figure shows how often the two searches disagree.
+
+## A second trial
+
 In a second trial, 200 jobs were asked of a catalog with 112 tools. With the names and descriptions alone, the right tool was among the three for 195 jobs (98%) with the classifier and for 159 (80%) by words. Aliases written by hand gave 194 (97%) and 168 (84%). So with a classifier, a new catalog can start from what programs say about themselves. Without one, aliases help.

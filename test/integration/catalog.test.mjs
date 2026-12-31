@@ -189,7 +189,7 @@ test("find, exact show, and sources keep scopes and give a distinct no-match res
   assert.deepEqual(cmd("find", "no-such-item"), {
     status: 1,
     stdout: "",
-    stderr: "toolshed: Keyword search.\n",
+    stderr: "toolshed: No tool fits.\n",
   });
   assert.deepEqual(cmd("show", "no-such-item"), {
     status: 1,

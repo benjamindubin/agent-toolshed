@@ -2,9 +2,9 @@
 
 An agent does not know your command-line programs unless your instructions name each one. And each tool that a Pi extension adds goes to the model with its full description in every request, used or not.
 
-With agent-toolshed, the agent asks for a tool in a few words, such as "make a photo smaller", and gets the one that fits and how to call it. In Pi, it can also keep the other tools out of the model's view until they are needed, so that a session starts smaller. Setup counts what that would save you before you choose.
+With agent-toolshed, the agent asks for a tool in a few words, such as "make a photo smaller", and gets the one that fits and how to call it. In Pi, it brings the agent its own search, `find_tool`. It can also keep the other tools out of the model's view until they are needed, so that a session starts smaller. Setup counts what that would save you before you choose.
 
-![Setup in a terminal: Pi shows the model 24 tools, hiding 20 of them saves about 775 tokens in each session, and setup asks whether to hide them](docs/setup-question.png)
+![Setup in a terminal: Pi shows the model 24 tools, hiding 20 of them saves about 306 tokens in each session, either answer adds find_tool, and setup asks whether to hide the tools](docs/setup-question.png)
 
 ## What it needs
 
@@ -13,7 +13,7 @@ With agent-toolshed, the agent asks for a tool in a few words, such as "make a p
 - Node 22 or later
 - Git, to clone the repository
 
-You need no account. The search goes by words, or by meaning when you add a [classifier](docs/reference.md#the-classifier), a small model that picks one of many options.
+You need no account. As installed, the search compares words, and it can name a tool that does not fit. We recommend that you add a [classifier](docs/settings.md#connect-a-classifier), a small model that picks one of many options. It finds the right tool more often, and it says when none fits. [The numbers](#how-well-it-finds) are below.
 
 ## Install
 
@@ -25,11 +25,19 @@ script/setup
 
 Setup links `toolshed` into `$HOME/.local/bin`. If that directory is not on your path, run `export PATH="$HOME/.local/bin:$PATH"` in your current shell. Setup does not edit your shell profile. Keep the clone where it is, because everything runs from there.
 
-If you use Pi, setup counts the tools that Pi shows the model, says what hiding them would save, and asks. A yes adds `find_tool`, the finder, and hides the other tools behind it. For that, setup changes two lists in Pi's settings file. It adds this clone to `packages`, and `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`. To answer without the question, or to change your mind, run `script/setup --hide-tools on` or `script/setup --hide-tools off`.
+If you use Pi, setup adds `find_tool`, the finder, by adding this clone to `packages` in Pi's settings file. It then counts the tools that Pi shows the model, says what hiding them would save, and asks. After a no, every tool stays in view beside `find_tool`. After a yes, the others are hidden behind it, and setup also adds `codemode`, Pi's tool for calling other tools from a script, to `defaultTools`. To answer without the question, or to change your mind, run `script/setup --hide-tools on` or `script/setup --hide-tools off`.
+
+After a yes, go through your tools once. Start a new session and ask:
+
+```text
+Choose which of my tools stay in view.
+```
+
+The agent looks at which tools your sessions used, proposes a short list and writes it after your yes.
 
 Setup also links the [`toolshed-authoring` skill](docs/settings.md#the-skill) into the skills folders of Pi and Claude Code, if you use them. `script/setup --skills off` takes it out again, and `--skills on` puts it back.
 
-`script/setup --check` says what is installed and changes nothing, and `script/setup --help` lists every option. `--prefix DIR` installs the command somewhere else. If you have a classifier, add it to the [search settings](docs/settings.md#search-settings).
+`script/setup --check` says what is installed and changes nothing, and `script/setup --help` lists every option. `--prefix DIR` installs the command somewhere else. While you have no classifier, setup also prints one line on [how to connect one](docs/settings.md#connect-a-classifier).
 
 ## Use
 
@@ -45,7 +53,7 @@ From then on your agents find these programs by what they do, and you can take t
 
 A package that you install can bring its own entry. Toolshed [finds it beside your catalog](docs/reference.md#package-entries), and also when you have none.
 
-Now ask for something that one of your programs does, without naming it. If you said yes to hiding, you see the agent call `find_tool` in Pi and then use the program. Otherwise it searches in the shell, if you let the skill add the paragraph that tells it to:
+Now ask for something that one of your programs does, without naming it. In Pi, you see the agent call `find_tool` and then use the program. Another agent searches in the shell, if you let the skill add the paragraph that tells it to:
 
 ```console
 $ toolshed find make photo.png smaller
@@ -56,27 +64,29 @@ Toolshed only answers. It never runs a tool, installs one, or gives permission t
 
 ### In Pi
 
-Pi already keeps the tools of MCP servers out of the model's view and lets the model search them by words. If you use only those, you may need nothing more.
+Pi already keeps the tools of MCP servers out of the model's view and lets the model search them by words. If you use only those, hiding saves you little or nothing. The search is then the difference. In our test with 120 jobs that a model wrote, the right tool was among the three shown for 98% with a classifier, 88% by words and 82% with Pi's own search.
 
-`find_tool` covers everything else as well: the tools of other extensions, your programs, and a search by meaning when you have a classifier. A hidden tool stays active, and the model calls it through Pi's `codemode`. Pi's own tools always stay in view. If the search cannot work, for example because its settings cannot be read, no tool is hidden. You can [keep more tools in view, or leave out a model](docs/settings.md#the-finder-for-pi).
+`find_tool` covers everything else as well: the tools of other extensions, your programs, and a search by meaning when you have a classifier. It takes the place of Pi's optional search, `tool_search`, which leaves the model's view so that there is one search and not two. If `find_tool` cannot work, for example because Toolshed's settings cannot be read, `tool_search` is back and no tool is hidden.
+
+With hiding on, Pi's own tools for files and commands stay in view. A hidden tool stays active, and the model calls it through Pi's `codemode`. A package can ask for a tool of its own to stay in view, and you can [change that, add others, or leave out a model](docs/settings.md#the-finder-for-pi).
 
 When the model needs a hidden tool, it looks it up first, which costs an extra request to the model. In our small test with one model, answers that needed the lookup took about 2.5 seconds longer. Your times will differ with the model and your tools.
 
 ### In a shell
 
-| Command or key              | What it does                                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `toolshed`                  | Print command help                                                                                         |
-| `toolshed --help`           | Print command help                                                                                         |
-| `toolshed --version`        | Print the version                                                                                          |
-| `toolshed <command> --help` | Print the arguments for one command                                                                        |
-| `toolshed build`            | Compile a catalog from supplied files                                                                      |
-| `toolshed check`            | Validate inputs, compare a generated file, or check task-question rankings                                 |
-| `toolshed find`             | Print the tools that fit a job, each with its ID and its call. `toolshed show ID` explains a catalog entry |
-| `toolshed show`             | Show one exact entry and its source, optionally filtered by grants                                         |
-| `toolshed sources`          | Inspect source provenance and hashes                                                                       |
+| Command or key              | What it does                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `toolshed`                  | Print command help                                                                                                   |
+| `toolshed --help`           | Print command help                                                                                                   |
+| `toolshed --version`        | Print the version                                                                                                    |
+| `toolshed <command> --help` | Print the arguments for one command                                                                                  |
+| `toolshed build`            | Compile a catalog from supplied files                                                                                |
+| `toolshed check`            | Validate inputs, compare a generated file, name installed programs without an entry, or check task-question rankings |
+| `toolshed find`             | Print the tools that fit a job, each with its ID and its call. `toolshed show ID` explains a catalog entry           |
+| `toolshed show`             | Show one exact entry and its source, optionally filtered by grants                                                   |
+| `toolshed sources`          | Inspect source provenance and hashes                                                                                 |
 
-`find` works offline by default and lists keyword matches. To find tools by meaning, [configure a classifier](docs/settings.md#search-settings). `find` then shows at most three tools that fit, plus the best keyword match when there is room. When it uses keywords, it says so on standard error.
+`find` works offline by default and lists keyword matches. To find tools by meaning, [configure a classifier](docs/settings.md#search-settings). `find` then shows at most three tools that fit, plus the best keyword match when there is room. When no tool fits, it prints none and says so. When it uses keywords, it says that too.
 
 Give `find` the job in your own words. It prints one short line for each tool that fits. For work that needs several tools, run it once for each job.
 
@@ -120,6 +130,10 @@ The search was tried with 120 short jobs on 250 tools of five public MCP servers
 | Toolshed with a classifier and its own defaults | 117 (98%)                            | 109 (91%)            |
 | Toolshed by words, without a classifier         | 106 (88%)                            | 83 (69%)             |
 | Pi's own search by words                        | 98 (82%)                             | 74 (62%)             |
+
+**The limit of a search by words:** it often names a tool when none does the job. We took 130 real requests from daily use. For 38 of them, the classifier said that no tool fits. By words alone, 37 of these 38 still led to a tool. Such an answer comes with the line `Keyword search, so a tool here may not fit.`, and your agent should then check that the tool does the whole job.
+
+A [classifier](docs/settings.md#connect-a-classifier) avoids most of these. Asked for 60 made-up jobs that no tool does, the search showed no tool for all 60 with a classifier, and for 53 by words.
 
 [How we measured](docs/how-well-it-finds.md) has the jobs, the limits and a second trial.
 

@@ -175,7 +175,7 @@ for (const from of ["a file", "standard input"])
     const words = await fixture(t, { classifier: false });
     const byWords = (/** @type {string} */ job) =>
       words.invoke(["find", "--settings", "settings.json", ...args, job], io);
-    const label = "toolshed: Keyword search.\n";
+    const label = "toolshed: Keyword search, so a tool here may not fit.\n";
     assert.deepEqual(await byWords("take a picture of a web page"), {
       status: 0,
       stdout: "page_shot: page_shot\n",
@@ -552,7 +552,7 @@ test("when the second question is refused too, find searches by words and says w
     status: 0,
     stdout: "page_shot: page_shot\n",
     stderr:
-      "toolshed: The classifier refused the request (HTTP 422). Used keyword search.\n",
+      "toolshed: The classifier refused the request (HTTP 422). Used keyword search. These may not fit. toolshed show ID gives the call.\n",
   });
   assert.equal(bodies.length, 2);
 });

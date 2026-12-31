@@ -1,6 +1,6 @@
 ---
 name: toolshed-authoring
-description: "Load when the user wants a first Toolshed catalog, wants their agents told to search it, or wants it taken out of a home repository, and before writing or changing an entry, the config it is built from, or the commands that a repo.json declares for one. Holds how to write a name, aliases and call that agents find and can use, what each field is for, and how to build and check the catalog. Not for finding a tool."
+description: "Load when the user wants a first Toolshed catalog, wants their agents told to search it, or wants it taken out of a home repository, and before writing or changing an entry, the config it is built from, or the commands that a repo.json declares for one. Load it too after installing a tool or a program, to decide whether sessions see it from the start or find it with a search, and when the user asks which of their tools should stay in view. Holds how to write a name, aliases and call that agents find and can use, what each field is for, and how to build and check the catalog. Not for finding a tool."
 ---
 
 # Toolshed authoring
@@ -43,6 +43,27 @@ Search the catalog for the job. When an entry covers it, correct that one. Make 
 | `sandbox_reach` | Optional. For a catalog whose agents run with limited grants: which operations reach them, by which route and in what state |
 
 Give a part of `sandbox_reach` a `call` of its own when some runs hold only that part. Without one, those runs see only the names of the operations. Do the same for every part when the entry's own `call` begins with `only`. Otherwise a run that holds the tool is told that it needs a special run.
+
+## Decide whether sessions see it from the start
+
+Decide this for every tool or program that you add, and tell the user what you chose and why. Every session pays for what it is shown, so what only some sessions use stays hidden. After the user turned hiding on, do it once for the tools that they [already have](references/first-catalog.md#choose-what-stays-in-view).
+
+| The tool | Where it goes in Pi |
+|---|---|
+| Every session has to know it at the start, and most sessions use it | In view: a tool's name in `keepInView` |
+| The same, and one line with the call is enough. Always for a command-line program | One line at the start: a tool's name, or the ID of a program's entry, in `named` |
+| Only some sessions use it | Hidden. Set nothing. The search finds it |
+
+Both settings are lists in [`pi.json`](references/settings.md), and they matter only while hiding tools is on.
+
+- **Judge by what sessions did**, when there is a record of it. When you do not know, leave the tool hidden and say so.
+- **One rare exception:** a session goes wrong because it does not know that the tool exists, such as a tool for asking the user. Then show it although few sessions use it, and give the user the reason.
+- **A hidden program needs an entry.** Look first whether its package brought one: `toolshed sources` lists that as `package:NAME`, with its file.
+- **An agent outside Pi has no such setting.** There, a program that most sessions need gets one line in the instructions that every session reads.
+
+**A program can also stay out of the catalog,** when agents have no use for it or already know it, as they know `git`. Write its name and the reason under `leftOut` in the config. `toolshed check --installed --config config.json` names each installed program that is neither listed nor left out. For each one, decide with the user: hidden with an entry, shown at the start, or left out.
+
+You are done when a new session shows it: a tool in view or named is there without a search. For a hidden one, ask for its job in words of your own: `find_tool` in that session finds tools and programs. `toolshed find` in a shell finds only programs and other entries, not the tools of a session.
 
 ## Keep the whole catalog working
 

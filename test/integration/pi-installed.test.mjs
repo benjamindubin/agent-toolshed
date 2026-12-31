@@ -33,6 +33,7 @@ export default (pi) => {
 
 /** An MCP server with one tool, over standard input and output. */
 const MCP_SERVER = `
+if (process.env.DESK_FAILS) process.exit(1);
 import { createInterface } from "node:readline";
 const water = { name: "water_plants", description: "Water the plants in a room.",
   inputSchema: { type: "object", properties: { room: { type: "string" } }, required: ["room"] } };
@@ -78,17 +79,21 @@ async function catalogFile(t, entries) {
 
 /** One session of the real Pi.
  * @param {import("node:test").TestContext} t
- * @param {{replies?: Reply[], tools?: Tool[], pi?: unknown, settings?: unknown, finder?: boolean, codemode?: boolean | "only", server?: boolean | string, env?: Record<string, string>, files?: Record<string, string>}} options */
+ * @param {{replies?: Reply[], tools?: Tool[], pi?: unknown, settings?: unknown, finder?: boolean, codemode?: boolean | "only", server?: boolean | string, exposure?: string, autoEnableCodemode?: boolean, prompts?: string[], extensions?: readonly (readonly string[])[], env?: Record<string, string>, files?: Record<string, string>}} options */
 async function session(
   t,
   {
     replies = [],
     tools = [],
-    pi = { enabled: true },
+    pi = { hideTools: true },
     settings,
     finder = true,
     codemode = true,
     server = false,
+    exposure,
+    autoEnableCodemode,
+    prompts = ["Go."],
+    extensions: [before = [], after = []] = [],
     env = {},
     files = {},
   },
@@ -117,10 +122,17 @@ async function session(
     );
   if (server) {
     writeFileSync(join(dir, "server.mjs"), MCP_SERVER);
-    const desk = { command: process.execPath, args: [join(dir, "server.mjs")] };
+    const desk = {
+      command: process.execPath,
+      args: [join(dir, "server.mjs")],
+      description: "Plants of the office",
+      ...(exposure ? { exposure } : {}),
+      ...(env.DESK_FAILS ? { env: { DESK_FAILS: env.DESK_FAILS } } : {}),
+    };
     writeFileSync(
       join(agent, "mcp.json"),
       JSON.stringify({
+        ...(autoEnableCodemode === undefined ? {} : { autoEnableCodemode }),
         mcpServers: { [typeof server === "string" ? server : "desk"]: desk },
       }),
     );
@@ -139,8 +151,10 @@ async function session(
       ...["--mode", "json", "--no-session", "--offline", "--no-skills"],
       ...["--no-context-files", "--provider", "example"],
       ...["--model", "example-model", "-e", own],
+      ...before.flatMap((name) => ["-e", join(work, `${name}.mjs`)]),
       ...(finder ? ["-e", EXTENSION] : []),
-      ...["-p", "Go."],
+      ...after.flatMap((name) => ["-e", join(work, `${name}.mjs`)]),
+      ...["-p", ...prompts],
     ],
     {
       cwd: work,
@@ -196,7 +210,10 @@ test("each of 20 hidden tools is found by a plain request and runs", {
   const { inView, start, results, told } = await session(t, {
     tools: TWENTY,
     replies: OBJECTS.flatMap((thing, i) => [
-      { tool: "find_tool", args: { job: `make my ${thing} shine` } },
+      {
+        tool: "find_tool",
+        args: { job: `make the ${thing} on my shelf shine` },
+      },
       {
         tool: "codemode",
         args: { code: `return await tools.lab_${i + 1}({ shelf: "4" })` },
@@ -222,16 +239,12 @@ test("each of 20 hidden tools is found by a plain request and runs", {
 });
 
 const TWO = TWENTY.slice(0, 2);
-const HIDES = { enabled: true };
+const HIDES = { hideTools: true };
 
 for (const [why, options] of /** @type {[string, object][]} */ ([
-  ["no settings", { pi: null }],
-  ["it is off", { pi: { enabled: false } }],
-  ["its settings are broken", { pi: "{not json" }],
-  ["codemode is off", { codemode: false }],
   [
     "the model is on the list",
-    { pi: { enabled: true, allToolsFor: ["example/example-model"] } },
+    { pi: { hideTools: true, allToolsFor: ["example/example-model"] } },
   ],
   ["it is a delegated run", { env: { PI_DELEGATED_RUN: "1" } }],
   [
@@ -410,6 +423,162 @@ test("the tools of an MCP server are found and run", { skip }, async (t) => {
   );
 });
 
+const WATER = 'return await tools.mcp__desk__water_plants({ room: "hall" })';
+const PIS_SEARCH = /tool_search|searchTools|what you want to do/;
+
+for (const exposure of ["deferred", "codemode"])
+  test(`with the finder at work, nothing names Pi's own search, and a ${exposure} server stays in reach`, {
+    skip,
+  }, async (t) => {
+    const { inView, told, results } = await session(t, {
+      tools: TWO,
+      server: true,
+      exposure,
+      replies: [
+        { tool: "codemode", args: { code: WATER } },
+        { tool: "find_tool", args: { job: "water the plants" } },
+      ],
+    });
+    assert.deepEqual(
+      inView.filter((name) => /search|find/.test(name)),
+      ["find_tool"],
+    );
+    for (const text of told) assert.doesNotMatch(text, PIS_SEARCH);
+    assert.match(results[0] ?? "", /watered in hall/);
+    assert.match(results[1] ?? "", /^mcp__desk__water_plants: in codemode, /);
+  });
+
+test("a deferred server that does not start is named without Pi's own search", {
+  skip,
+}, async (t) => {
+  const { told } = await session(t, {
+    server: true,
+    exposure: "deferred",
+    env: { DESK_FAILS: "1" },
+    replies: [{ tool: "codemode", args: { code: WATER } }],
+    prompts: ["Go.", "Go on."],
+  });
+  const last = told.at(-1) ?? "";
+  assert.match(last, /- mcp__desk \(find_tool\): Plants of the office/);
+  for (const text of told) assert.doesNotMatch(text, PIS_SEARCH);
+});
+
+for (const [why, more] of /** @type {const} */ ([
+  ["cannot read Toolshed's settings", { settings: "{" }],
+  [
+    "leaves the model alone",
+    { pi: { hideTools: true, allToolsFor: ["example-model"] } },
+  ],
+  ["is told to", { pi: { hideTools: true, keepInView: ["tool_search"] } }],
+]))
+  test(`Pi's own search is in view when the finder ${why}`, {
+    skip,
+  }, async (t) => {
+    const { inView, told } = await session(t, {
+      server: true,
+      exposure: "deferred",
+      ...more,
+    });
+    assert.ok(inView.includes("tool_search"), inView.join(" "));
+    assert.match(told[0] ?? "", /- tool_search: Search for tools/);
+  });
+
+const PIS_OWN = ["bash", "edit", "read", "write"];
+
+for (const [answer, pi, codemode] of /** @type {const} */ ([
+  ["no answer", null, true],
+  ["a no", { hideTools: false }, true],
+  ["the no of an earlier version", { enabled: false }, true],
+  ["a no and without codemode", { hideTools: false }, false],
+  ["a yes and without codemode", { hideTools: true }, false],
+  ["settings of the finder that cannot be read", "{not json", true],
+]))
+  test(`after ${answer}, the finder is there, every tool stays in view, and Pi's own search is not`, {
+    skip,
+  }, async (t) => {
+    const { inView, told, results } = await session(t, {
+      pi,
+      codemode,
+      tools: TWO,
+      server: true,
+      exposure: "deferred",
+      replies: [{ tool: "find_tool", args: { job: "polish the lantern" } }],
+    });
+    assert.deepEqual(
+      inView,
+      [
+        ...PIS_OWN,
+        ...(codemode ? ["codemode"] : []),
+        ...["find_tool", "lab_1", "lab_2"],
+      ].sort(),
+    );
+    for (const text of told) assert.doesNotMatch(text, PIS_SEARCH);
+    assert.match(results[0] ?? "", /^lab_2: call lab_2 directly/);
+  });
+
+for (const pi of [{ enabled: true }, { hideTools: true, enabled: false }])
+  test(`${JSON.stringify(pi)} hides the tools`, { skip }, async (t) => {
+    const { inView } = await session(t, { tools: TWO, pi });
+    assert.deepEqual(inView, [...PIS_OWN, "codemode", "find_tool"].sort());
+  });
+
+test("a package keeps its own tools in view, whichever comes first, and the person has the last word", {
+  skip,
+}, async (t) => {
+  const keeps = (/** @type {string} */ name) => ({
+    [`${name}.mjs`]: `export default (pi) => pi.events.on("toolshed:keep-in-view", (keep) => { keep("${name}"); keep(7); keep("not_here"); });`,
+  });
+  const options = {
+    tools: TWO,
+    files: { ...keeps("lab_1"), ...keeps("lab_2") },
+  };
+  /** @param {string[]} keepInView */
+  const pi = (...keepInView) => ({ hideTools: true, keepInView });
+  const own = [...PIS_OWN, "codemode", "find_tool"];
+  for (const [before, after, settings, seen] of /** @type {const} */ ([
+    [["lab_1"], [], pi(), ["lab_1"]],
+    [[], ["lab_1"], pi(), ["lab_1"]],
+    [["lab_1"], ["lab_2"], pi("-lab_1"), ["lab_2"]],
+    [["lab_1"], [], pi("lab_2", "-read", "-find_tool"), ["lab_1", "lab_2"]],
+  ])) {
+    const { inView } = await session(t, {
+      ...options,
+      pi: settings,
+      extensions: [before, after],
+    });
+    assert.deepEqual(inView, [...own, ...seen].sort());
+  }
+});
+
+for (const exposure of ["deferred", "codemode"])
+  test(`without codemode, the finder puts a found ${exposure} tool in view, and it runs`, {
+    skip,
+  }, async (t) => {
+    const { requests, results, told } = await session(t, {
+      codemode: false,
+      server: true,
+      exposure,
+      autoEnableCodemode: false,
+      replies: [
+        { tool: "find_tool", args: { job: "water the plants" } },
+        { tool: "mcp__desk__water_plants", args: { room: "attic" } },
+        { tool: "find_tool", args: { job: "mcp__desk__water_plants" } },
+      ],
+    });
+    assert.match(
+      results[0] ?? "",
+      /^mcp__desk__water_plants: call mcp__desk__water_plants directly/,
+    );
+    /** @param {number} i */
+    const declared = (i) =>
+      (requests[i]?.tools ?? []).map((tool) => tool.function.name);
+    assert.ok(!declared(0).includes("mcp__desk__water_plants"));
+    assert.ok(declared(1).includes("mcp__desk__water_plants"));
+    assert.match(results[1] ?? "", /watered in attic/);
+    assert.match(results[2] ?? "", /^call mcp__desk__water_plants directly/);
+    for (const text of told) assert.doesNotMatch(text, PIS_SEARCH);
+  });
+
 /** @param {string} id @param {object} more */
 const entry = (id, more) => ({
   id,
@@ -485,7 +654,7 @@ test("the settings decide what stays in view, what is named and how tools are de
   const { inView, requests, results, start, told } = await session(t, {
     tools: TWENTY.slice(0, 4),
     pi: {
-      enabled: true,
+      hideTools: true,
       keepInView: ["lab_1"],
       named: ["lab_2"],
       covers: "shelves and lamps.",
@@ -530,6 +699,79 @@ test("the settings decide what stays in view, what is named and how tools are de
   assert.match(results[3] ?? "", /lab_4 ran for 7/);
 });
 
+test("the settings shorten all that is said about the tools in view", {
+  skip,
+}, async (t) => {
+  const texts = {
+    lab_1: {
+      description: "Shine it.",
+      rules: ["Shine gently."],
+      fields: { shelf: { type: "string", description: "Number" } },
+    },
+    lab_2: { fields: { shelf: "Which" } },
+    read: { description: "Read a file.", rules: [] },
+  };
+  const options = { tools: TWO, server: false };
+  const keepInView = ["lab_1", "lab_2"];
+  const plain = await session(t, {
+    ...options,
+    pi: { hideTools: true, keepInView },
+  });
+  for (const said of [/Rule of lab_1/, /Use read to examine/, /- read: Read/])
+    assert.match(plain.start, said);
+  const { requests, start, results } = await session(t, {
+    ...options,
+    pi: { hideTools: true, keepInView, texts, listTools: false },
+    replies: [
+      { tool: "lab_1", args: { shelf: "1" } },
+      { tool: "find_tool", args: { job: "polish the lantern" } },
+    ],
+  });
+  for (const said of [/Rule of lab_1/, /Use read to examine/, /- read: Read/])
+    assert.doesNotMatch(start, said);
+  assert.match(start, /Shine gently\./);
+  // A tool without rules in the settings keeps its own.
+  assert.match(start, /Rule of lab_2/);
+  const shown = (/** @type {string} */ name) =>
+    /** @type {any} */ (
+      requests[0]?.tools?.find((tool) => tool.function.name === name)?.function
+    );
+  assert.deepEqual(
+    shown("lab_1").parameters.properties.shelf,
+    texts.lab_1.fields.shelf,
+  );
+  assert.equal(shown("lab_1").description, "Shine it.");
+  assert.match(results[0] ?? "", /lab_1 ran for 1/);
+  // Every later request says the same, so the provider's prompt cache holds.
+  for (const { messages } of requests)
+    assert.doesNotMatch(JSON.stringify(messages[0]), /Rule of lab_1/);
+});
+
+test("a person's own rules for the finder stay when the start also names a hidden tool", {
+  skip,
+}, async (t) => {
+  const start = async (/** @type {string[]} */ rules) =>
+    (
+      await session(t, {
+        tools: TWO,
+        server: false,
+        pi: {
+          hideTools: true,
+          named: ["lab_2"],
+          texts: { find_tool: { rules } },
+        },
+      })
+    ).start;
+  const named = /In codemode, return await: tools\.lab_2\(\{shelf\}\)\./;
+  const own = await start(["Look on the shelf first."]);
+  assert.match(own, /Look on the shelf first\./);
+  assert.match(own, named);
+  assert.doesNotMatch(own, /call find_tool first/);
+  const none = await start([]);
+  assert.match(none, named);
+  assert.doesNotMatch(none, /call find_tool first/);
+});
+
 test("the finder also shapes the start when there is nothing to hide", {
   skip,
 }, async (t) => {
@@ -543,7 +785,7 @@ test("the finder also shapes the start when there is nothing to hide", {
       },
     ],
     pi: {
-      enabled: true,
+      hideTools: true,
       keepInView: ["lab_1", "lab_2"],
       named: ["by_script"],
       texts: { lab_1: { description: "Shine it." } },
@@ -563,7 +805,7 @@ test("with codemode alone in view, the finder stays in view and Pi's list of too
   const { inView, start, results } = await session(t, {
     codemode: "only",
     tools: TWO,
-    pi: { enabled: true, keepInView: ["lab_1"] },
+    pi: { hideTools: true, keepInView: ["lab_1"] },
     replies: [
       { tool: "find_tool", args: { job: "polish lab_1" } },
       { tool: "find_tool", args: { job: "read" } },
@@ -598,7 +840,7 @@ test("an entry for a server with a hyphen in its name, or for a special run, lea
     server: "my-desk",
     settings: { catalog },
     pi: {
-      enabled: true,
+      hideTools: true,
       followUps: [{ after: "lab_2", tools: ["mcp__my_desk__water_plants"] }],
     },
     replies: [

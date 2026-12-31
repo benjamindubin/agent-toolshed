@@ -1,0 +1,230 @@
+// The question about the startup check: when setup asks it, what an answer changes in the home, and what takes it back.
+// Each test has a person's folder of its own, with a home as home-repo-template 1.1 makes it.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { runSetup } from "../../lib/setup.mjs";
+import { root } from "../helpers/cli.mjs";
+import { keepEnv, tempDir } from "../helpers/temp.mjs";
+
+const START = { commands: ["git"], folders: [], checks: [] };
+const OWN = { name: "Calendar", command: ["my-calendar", "status"] };
+
+/** @param {string} path @param {unknown} value */
+function save(path, value) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** @param {import("node:test").TestContext} t @param {{report?: boolean, catalog?: boolean, checks?: object}} [options] */
+async function person(
+  t,
+  { report = true, catalog = true, checks = START } = {},
+) {
+  const home = await tempDir(t);
+  keepEnv(t);
+  for (const name of [
+    "PI_CODING_AGENT_DIR",
+    "CLAUDE_CONFIG_DIR",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+  ])
+    delete process.env[name];
+  const repo = join(home, "my home");
+  const file = join(repo, ".pi/extensions/startup-report/checks.json");
+  if (report) save(file, checks);
+  save(join(repo, "toolshed/config.json"), {
+    schema: "toolshed.config.v1",
+    sources: [],
+  });
+  save(join(repo, "toolshed/catalog.json"), {
+    schema: "toolshed.catalog.v1",
+    sources: [],
+    entries: [],
+  });
+  if (catalog)
+    save(join(home, ".config/toolshed/settings.json"), {
+      catalog: join(repo, "toolshed/catalog.json"),
+    });
+  /** @type {string[]} */
+  const asked = [];
+  return {
+    home,
+    repo,
+    file,
+    asked,
+    read: () => JSON.parse(readFileSync(file, "utf8")),
+    /** @param {string[]} args @param {string} [reply] */
+    setup: (args, reply) =>
+      runSetup(args, {
+        home,
+        say: () => {},
+        ...(reply === undefined
+          ? {}
+          : {
+              ask: async (/** @type {string} */ question) => {
+                asked.push(question);
+                return reply;
+              },
+            }),
+      }),
+  };
+}
+
+/** Runs the check that setup added, as the startup report does. @param {string} repo @param {string[]} command @param {string} home @param {string} PATH */
+const runs = (repo, [program = "", ...args], home, PATH) =>
+  spawnSync(program, args, {
+    cwd: repo,
+    env: { HOME: home, PATH },
+    encoding: "utf8",
+  });
+
+test("a yes adds one check that finds an unlisted program, and is quiet otherwise", async (t) => {
+  const one = await person(t, { checks: { ...START, checks: [OWN] } });
+  const done = await one.setup([], "y");
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(one.asked.length, 1);
+  assert.match(String(one.asked[0]), /\[y\/N\]/);
+  assert.match(String(done.stdout), /checks\.json/);
+  const { checks, ...rest } = one.read();
+  assert.deepEqual(rest, { commands: ["git"], folders: [] });
+  assert.deepEqual(checks[0], OWN);
+  assert.equal(checks.length, 2);
+  // The startup report shows this sentence when the check finds something.
+  assert.match(checks[1].message, /missing from Toolshed's catalog/);
+
+  const bin = join(one.home, ".local/bin");
+  // Node alone, because its own folder can hold the global packages of this computer.
+  const node = join(one.home, "node-only");
+  mkdirSync(node);
+  symlinkSync(process.execPath, join(node, "node"));
+  const { command } = checks[1];
+  const path = `${bin}:${node}:/usr/bin:/bin`;
+  assert.equal(runs(one.repo, command, one.home, path).status, 0);
+  writeFileSync(join(bin, "notes"), "#!/bin/sh\n");
+  chmodSync(join(bin, "notes"), 0o755);
+  const missing = runs(one.repo, command, one.home, path);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /notes is installed/);
+  // Without Toolshed there is nothing to say.
+  assert.equal(runs(one.repo, command, one.home, "/usr/bin:/bin").status, 0);
+});
+
+test("setup asks only where a catalog leads to a home with the startup report", async (t) => {
+  for (const options of [{ report: false }, { catalog: false }]) {
+    const one = await person(t, options);
+    const done = await one.setup([], "y");
+    assert.equal(done.status, 0, done.stderr);
+    assert.deepEqual(one.asked, []);
+    assert.doesNotMatch(String(done.stdout), /startup/i);
+  }
+});
+
+test("Enter means no the first time, and the answer is the next default", async (t) => {
+  const one = await person(t);
+  const before = readFileSync(one.file, "utf8");
+  await one.setup([], "");
+  assert.equal(readFileSync(one.file, "utf8"), before);
+  await one.setup([]);
+  assert.equal(readFileSync(one.file, "utf8"), before);
+
+  await one.setup([], "yes");
+  assert.equal(one.read().checks.length, 1);
+  await one.setup([], "");
+  assert.match(String(one.asked.at(-1)), /\[Y\/n\]/);
+  assert.equal(one.read().checks.length, 1);
+
+  await one.setup([], "n");
+  assert.deepEqual(one.read(), START);
+});
+
+test("without a person to ask, setup says nothing until there is an answer", async (t) => {
+  const one = await person(t);
+  const done = await one.setup([]);
+  assert.equal(done.status, 0, done.stderr);
+  assert.deepEqual(one.read(), START);
+});
+
+test("--startup-check on and off answer without the question", async (t) => {
+  const one = await person(t, { checks: { ...START, checks: [OWN] } });
+  assert.equal((await one.setup(["--startup-check", "on"])).status, 0);
+  assert.equal(one.read().checks.length, 2);
+  assert.equal((await one.setup(["--startup-check", "on"])).status, 0);
+  assert.equal(one.read().checks.length, 2);
+  assert.equal((await one.setup(["--startup-check", "off"])).status, 0);
+  assert.deepEqual(one.read(), { ...START, checks: [OWN] });
+  assert.equal((await one.setup(["--startup-check", "maybe"])).status, 2);
+
+  const bare = await person(t, { report: false });
+  const none = await bare.setup(["--startup-check", "on"]);
+  assert.equal(none.status, 2);
+  assert.match(String(none.stderr), /home-repo-template/);
+});
+
+test("a check that the person changed stays, and setup says so", async (t) => {
+  const one = await person(t);
+  await one.setup(["--startup-check", "on"]);
+  const changed = one.read();
+  changed.checks[0].name = "My programs";
+  save(one.file, changed);
+  assert.equal((await one.setup(["--startup-check", "on"])).status, 0);
+  assert.deepEqual(one.read(), changed);
+  const off = await one.setup(["--startup-check", "off"]);
+  assert.deepEqual(one.read(), changed);
+  assert.match(String(off.stdout), /changed/);
+});
+
+test("uninstall takes the check and the answer out, also from a file it cannot read", async (t) => {
+  const one = await person(t, { checks: { ...START, checks: [OWN] } });
+  await one.setup([], "y");
+  const gone = await one.setup(["--uninstall"]);
+  assert.equal(gone.status, 0, gone.stderr);
+  assert.deepEqual(one.read(), { ...START, checks: [OWN] });
+  assert.equal(existsSync(join(one.home, ".local/state/toolshed")), false);
+
+  await one.setup([], "y");
+  writeFileSync(one.file, "{ broken");
+  const left = await one.setup(["--uninstall"]);
+  assert.equal(left.status, 0, left.stderr);
+  assert.match(String(left.stdout), /checks\.json/);
+  assert.equal(readFileSync(one.file, "utf8"), "{ broken");
+});
+
+test("uninstall goes to its end when setup's own record cannot be read", async (t) => {
+  const one = await person(t);
+  await one.setup([], "y");
+  const record = join(one.home, ".local/state/toolshed/setup-check.json");
+  writeFileSync(record, "{ broken");
+  const gone = await one.setup(["--uninstall"]);
+  assert.equal(gone.status, 0, gone.stderr);
+  assert.match(String(gone.stdout), /setup-check\.json/);
+  assert.equal(existsSync(record), false);
+  assert.equal(existsSync(join(one.home, ".local/bin/toolshed")), false);
+});
+
+test("setup --check says when a wanted check is missing", async (t) => {
+  const one = await person(t);
+  await one.setup([], "y");
+  assert.equal((await one.setup(["--check"])).status, 0);
+  save(one.file, START);
+  const missing = await one.setup(["--check"]);
+  assert.equal(missing.status, 2);
+  assert.match(String(missing.stderr), /--startup-check on/);
+});
+
+test("the usage names --startup-check", async () => {
+  const usage = spawnSync(join(root, "script/setup"), ["--help"], {
+    encoding: "utf8",
+  });
+  assert.match(usage.stdout, /--startup-check on \| --startup-check off/);
+});

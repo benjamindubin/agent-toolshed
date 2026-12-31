@@ -463,7 +463,7 @@ async function buildRows(t) {
   try {
     await writeJson(join(dir, "empty-grants.json"), { packages: [] });
     for (const [key, args, status] of /** @type {const} */ ([
-      ["by-words", ["word-list"], 0],
+      ["nearest", ["word-list"], 1],
       ["empty-scope", ["--grants", "empty-grants.json", "word-list"], 1],
     ])) {
       const result = await captureCli([
@@ -1064,6 +1064,7 @@ async function buildRows(t) {
     ["rule", "info", messages.finderRule("")],
     ["rule-covers", "info", messages.finderRule("invoices and scans")],
     ["named", "info", messages.finderNamed("tools.water({room})")],
+    ["named-program", "info", messages.finderNamedProgram("tix list")],
     ["in-codemode", "info", messages.finderInCodemode("tools.water({room})")],
     ["direct", "info", messages.finderDirect("water")],
     [
@@ -1111,6 +1112,7 @@ async function buildRows(t) {
       messages.setupCount({ ...counted, before: 785, silent: [] }),
     ],
     ["no-count", "setup", messages.setupNoCount],
+    ["classifier", "setup", messages.setupClassifier],
     ["first-catalog", "setup", messages.setupFirstCatalog],
     [
       "catalog-left",
@@ -1127,8 +1129,12 @@ async function buildRows(t) {
       messages.setupRemovedRest("/example/bin/toolshed"),
     ],
     ["off", "setup", messages.setupFinderOff],
-    ["is-off", "check", messages.setupFinderIsOff],
-    ["is-on", "check", messages.setupFinderIsOn("/example/catalog.json", true)],
+    ["absent", "check", messages.setupFinderAbsent],
+    [
+      "is-on",
+      "check",
+      messages.setupFinderIsOn(true, "/example/catalog.json", true),
+    ],
     ["unasked", "setup", messages.setupFinderUnasked],
     [
       "broken",
@@ -1143,6 +1149,39 @@ async function buildRows(t) {
     ["flag", "error", messages.setupHideFlag],
   ]))
     record(`setup.finder.${key}`, kind, text, "lib/messages.mjs");
+
+  for (const [key, kind, text] of /** @type {const} */ ([
+    ["name", "card-body", messages.startupCheckName],
+    ["found", "card-body", messages.startupCheckFound],
+    ["question", "question", messages.startupCheckQuestion(false)],
+    ["on", "setup", messages.startupCheckOn("/example/checks.json")],
+    ["off", "setup", messages.startupCheckOff],
+    ["changed", "setup", messages.startupCheckChanged("/example/checks.json")],
+    ["unread", "setup", messages.startupCheckUnread("/example/checks.json")],
+    [
+      "record-unread",
+      "setup",
+      messages.startupCheckRecordUnread("/example/setup-check.json"),
+    ],
+    ["no-reply", "setup", messages.startupCheckNoReply],
+    ["no-home", "error", messages.startupCheckNoHome],
+    ["missing", "error", messages.startupCheckMissing],
+    ["flag", "error", messages.startupCheckFlag],
+  ]))
+    record(`setup.startup-check.${key}`, kind, text, "lib/messages.mjs");
+
+  for (const [key, kind, text] of /** @type {const} */ ([
+    ["needs-config", "error", messages.installedNeedsConfig],
+    ["not-listed", "check", messages.installedNotListed("notes", ["a", "b"])],
+    ["advice", "check", messages.installedAdvice('"/example/config.json"')],
+  ]))
+    record(`cli.check.installed.${key}`, kind, text, "lib/messages.mjs");
+  record(
+    "finder.names-hint",
+    "info",
+    messages.finderNamesHint,
+    "lib/messages.mjs",
+  );
 
   const flags = [
     "--classifier-relay",

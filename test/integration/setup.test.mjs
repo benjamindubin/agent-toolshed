@@ -60,7 +60,11 @@ test("standalone checkout needs only Node to install, build, find, show, check, 
   assert.equal(await readlink(command), join(checkout, "bin/toolshed"));
   const inode = (await lstat(command)).ino;
   assert.deepEqual(box.run(setup, options), install);
-  assert.deepEqual(box.run(setup, [...options, "--check"]), install);
+  // The check says the same, without the advice on a classifier.
+  assert.deepEqual(box.run(setup, [...options, "--check"]), {
+    ...install,
+    stdout: install.stdout.replace(/The search goes by words.*\n/, ""),
+  });
   assert.equal((await lstat(command)).ino, inode);
   const env = { PATH: `${join(prefix, "bin")}:${box.env.PATH}` };
   const run = (/** @type {string[]} */ args) => box.run("toolshed", args, env);
@@ -186,6 +190,34 @@ test("setup enrolls and checks a tokenless unix socket relay descriptor", async 
   await writeFile(relay, JSON.stringify({ socketPath }), { mode: 0o600 });
   assert.equal(box.run(setup, ["--uninstall"]).status, 0);
   await assert.rejects(lstat(settings), { code: "ENOENT" });
+});
+
+test("setup says in one line how to add a classifier, until the settings answer that", async (t) => {
+  const box = await sandbox(t);
+  const setup = join(root, "script/setup");
+  const folder = join(box.env.XDG_CONFIG_HOME, "toolshed");
+  const settings = join(folder, "settings.json");
+  /** @param {string[]} args */
+  const lines = (...args) => {
+    const { status, stdout, stderr } = box.run(setup, args);
+    assert.equal(status, 0, stderr);
+    return stdout
+      .split("\n")
+      .filter((line) => line.includes("settings.md#connect-a-classifier"));
+  };
+  assert.equal(lines().length, 1);
+  assert.equal(lines("--check").length, 0);
+  await mkdir(folder, { recursive: true });
+  await writeFile(settings, '{"catalog":"/example/catalog.json"}');
+  assert.equal(lines().length, 1);
+  // null says that the person wants none.
+  for (const classifier of [null, { url: "https://a.example", model: "m" }]) {
+    await writeFile(settings, JSON.stringify({ classifier }));
+    assert.equal(lines().length, 0);
+  }
+  // Settings that cannot be read are no reason to advise.
+  await writeFile(settings, "{");
+  assert.equal(lines().length, 0);
 });
 
 test("setup preserves preexisting and subsequently edited search settings", async (t) => {
