@@ -1,6 +1,6 @@
 ---
 name: toolshed-authoring
-description: "Load when the user wants a first Toolshed catalog, wants their agents told to search it, or wants it taken out of a home repository, and before writing or changing an entry, the config it is built from, or the commands that a repo.json declares for one. Load it too after installing a tool or a program, to decide whether sessions see it from the start or find it with a search, and when the user asks which of their tools should stay in view. Holds how to write a name, aliases and call that agents find and can use, what each field is for, and how to build and check the catalog. Not for finding a tool."
+description: "Before writing or testing a Toolshed entry, its config or a repo.json's commands, setting up or removing a catalog, or deciding which tools sessions see at the start. Not for finding a tool."
 ---
 
 # Toolshed authoring
