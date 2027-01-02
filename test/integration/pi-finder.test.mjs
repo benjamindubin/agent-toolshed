@@ -174,10 +174,14 @@ test("a finder that works says nothing", async (t) => {
 });
 
 test("a reload during the first check or a search touches nothing of the old session", async (t) => {
-  const starting = await load(t, {});
+  // A catalog that cannot be read, because only then the check has something to say when it ends.
+  const starting = await load(t, {
+    settings: { catalog: "/nowhere/catalog.json" },
+  });
   const first = starting.first();
   starting.end();
   await first;
+  assert.deepEqual(starting.notices, []);
   const asking = await load(t, { tools: [tool("lamp_on", "Turn on a lamp.")] });
   await asking.start();
   const answer = asking.ask("turn on a lamp");
