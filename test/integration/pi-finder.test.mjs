@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { compile } from "../../lib/catalog.mjs";
 import findTool, { settings, short } from "../../pi/find-tool.mjs";
 import { keepEnv, tempDir } from "../helpers/temp.mjs";
@@ -51,7 +52,14 @@ async function load(
     assert.equal(gone, false, "the old session was touched");
     return value;
   };
-  findTool({
+  let begun = false;
+  /** Loads the finder as Pi does, once, before a session starts. */
+  const begin = () => {
+    if (begun) return;
+    begun = true;
+    findTool(pi);
+  };
+  const pi = {
     registerTool: (/** @type {any} */ one) => {
       finder = one;
     },
@@ -68,10 +76,11 @@ async function load(
     },
     getPendingNamespaces: () =>
       live(pending.map((name) => ({ namespace: { name } }))),
-  });
+  };
   const notify = (/** @type {string} */ text) => notices.push(live(text));
-  const start = () =>
-    on.session_start?.(
+  const start = () => {
+    begin();
+    return on.session_start?.(
       {},
       {
         model: null,
@@ -79,8 +88,10 @@ async function load(
         sessionManager: { getBranch: () => branch },
       },
     );
+  };
   return {
     dir,
+    begin,
     notices,
     prepared: () => prepared,
     added: () => Boolean(finder),
@@ -184,6 +195,19 @@ async function catalogOf(dir, entries) {
     JSON.stringify({ catalog: join(dir, "catalog.json") }),
   );
 }
+
+test("the first check of the catalog runs while Pi still loads, so that a session does not wait for it", async (t) => {
+  const pi = await load(t, {});
+  await catalogOf(pi.dir, []);
+  const running = () =>
+    process.getActiveResourcesInfo().includes("ProcessWrap");
+  assert.equal(running(), false);
+  pi.begin();
+  for (let i = 0; i < 200 && !running(); i++) await setTimeout(5);
+  assert.equal(running(), true, "no check runs before the session starts");
+  await pi.start();
+  assert.deepEqual([pi.notices.length, pi.prepared()], [0, 1]);
+});
 
 test("an entry for whole servers leads to their tools, also when a server's name has a hyphen", async (t) => {
   const many = Array.from({ length: 7 }, (_, i) => tool(`mcp__big_one__t${i}`));

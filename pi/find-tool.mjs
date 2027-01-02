@@ -326,6 +326,24 @@ export default function findTool(pi) {
   let works = false;
   // After a reload or at the end of a session, Pi's objects may not be touched.
   const over = new AbortController();
+  /** Whether the settings or the catalog cannot be read, and what is said about a package file that cannot be used, which
+   * leaves the finder at work. It starts here, while Pi still loads, so that a session hardly waits for it. No network is
+   * used. @returns {Promise<{broken: string, skipped: string}>} */
+  const check = async () => {
+    try {
+      const { catalog } = await readSettings(undefined);
+      if (!catalog) return { broken: "", skipped: entries().notices };
+      const { code, said } = await toolshed(["sources"], {
+        signal: over.signal,
+      });
+      return code === 0
+        ? { broken: "", skipped: said }
+        : { broken: said || `exit ${code}`, skipped: "" };
+    } catch (error) {
+      return { broken: errorMessage(error), skipped: "" };
+    }
+  };
+  const checked = check();
 
   /** Whether this session has codemode. */
   const scripts = () => pi.getActiveTools().includes("codemode");
@@ -616,22 +634,8 @@ export default function findTool(pi) {
           )
       )
         pi.appendEntry(ADDED);
-      // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view. No network is used.
-      let broken = "";
-      // A package file that cannot be used leaves the finder at work.
-      let skipped = "";
-      try {
-        const { catalog } = await readSettings(undefined);
-        if (catalog) {
-          const { code, said } = await toolshed(["sources"], {
-            signal: over.signal,
-          });
-          if (code !== 0) broken = said || `exit ${code}`;
-          else skipped = said;
-        } else skipped = entries().notices;
-      } catch (error) {
-        broken = errorMessage(error);
-      }
+      // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view.
+      const { broken, skipped } = await checked;
       if (over.signal.aborted) return;
       inView = staysInView(pi);
       works = broken === "";
