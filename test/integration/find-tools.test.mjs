@@ -709,3 +709,51 @@ test("check --questions exits with 2 when the catalog holds more tools than the 
   });
   assert.equal(connections(), 0);
 });
+
+test("an entry for a whole server stands for all its tools, so a large server does not turn the search into one by words", async (t) => {
+  const house = { id: "house", kind: "mcp", name: "Look after the house" };
+  const { dir, find, options } = await fixture(t, {
+    answer: (text) => (text.startsWith("Look after") ? 0.9 : 0),
+    entries: [
+      { ...house, interface: "mcp__my-house__* (an MCP server)" },
+      // It names one tool of its server, and a shell command stands for none.
+      {
+        id: "garden",
+        kind: "mcp",
+        name: "Water it",
+        call: "mcp__garden__water",
+      },
+      { id: "shed", kind: "cli", name: "Tidy up", call: "tidy mcp__shed__*" },
+    ],
+  });
+  const server = many(300).map(({ name, description }) => ({
+    name: `mcp__my_house__${name}`,
+    description,
+  }));
+  const others = [
+    "mcp__my_house_two__lamp",
+    "mcp__garden__water",
+    "mcp__garden__weed",
+    "mcp__shed__open",
+  ].map((name) => ({ name }));
+  await writeJson(join(dir, "tools.json"), [...server, ...others]);
+  const args = ["--catalog", "catalog.json", "--tools", "tools.json", "x"];
+  assert.deepEqual(await find(...args), {
+    status: 0,
+    stdout: "house: mcp__my-house__* (an MCP server)\n",
+    stderr: "",
+  });
+  assert.deepEqual(
+    options()
+      .map((text) => text.split(/[:;]/)[0])
+      .sort(),
+    [
+      "Look after the house",
+      "Tidy up",
+      "Water it",
+      "mcp__garden__weed",
+      "mcp__my_house_two__lamp",
+      "mcp__shed__open",
+    ],
+  );
+});

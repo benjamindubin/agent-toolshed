@@ -16,9 +16,11 @@ import {
   callOf,
   covers,
   lineOf,
+  namespaceOf,
   openEntries,
   packageEntriesFolder,
   readPackageEntries,
+  wholeServers,
 } from "../lib/catalog.mjs";
 import { diagnostic } from "../lib/cli.mjs";
 import { errorMessage } from "../lib/io.mjs";
@@ -210,21 +212,6 @@ export function short(schema, fields, path = "") {
     );
   return rest;
 }
-
-/** The MCP servers that an entry names as a whole: mcp__SERVER__ without a tool's name behind it. A `cli`
- * entry names none, because its words belong to a shell command. @param {Any} entry */
-const wholeServers = ({ kind, name, call, interface: usage }) => [
-  ...new Set(
-    [
-      ...(kind === "cli"
-        ? ""
-        : `${name} ${call ?? ""} ${usage ?? ""}`
-      ).matchAll(/(?<![\w-])mcp__([\w-]+?)__(?![\w-])/g),
-    ].map((match) => match[1] ?? ""),
-  ),
-];
-/** How the names of a server's tools begin. Pi writes a hyphen in the server's name as an underscore. @param {string} name */
-export const namespaceOf = (name) => `mcp__${name.replaceAll("-", "_")}`;
 
 /** Whether Pi shows the model codemode alone, with a list of every tool in it. @param {Any} pi */
 export const codemodeAlone = (pi) => pi.getSettings().codemode?.mode === "only";
