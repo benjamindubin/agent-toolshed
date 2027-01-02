@@ -159,7 +159,7 @@ A passed tool has its own name as its ID, so `find` prints it as `NAME: NAME`. I
 
 An entry can also stand for a whole MCP server: its `name`, `interface` or `call` then holds `mcp__SERVER__*`, and its kind is not `cli`. No tool of that server is listed on its own. Give a large server such an entry, because a classifier takes at most 254 tools in one question.
 
-If several entries cover a tool, all of them stay. With `--open`, an entry for special runs stays when it covers a passed tool, because the caller has that tool. The entry's call then carries its warning.
+If several entries cover a tool, all of them stay. With `--open`, an entry for special runs stays when it covers a passed tool, because the caller has that tool. The entry's call then carries its warning. It also stays for a whole server that the caller has, unless another entry stands for that server.
 
 With run grants, `find` leaves out the catalog and package entries that the run may not use. The passed tools stay, because the caller already has them. `show` explains catalog and package entries only, so it does not know a passed tool.
 
