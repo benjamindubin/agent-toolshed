@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Pi starts faster with the finder. The finder now checks your catalog while Pi loads. Before, each session waited for that check when it started.
+- Pi starts faster with the finder. A session no longer waits for the finder's check of your catalog. The check runs while you write your first message, and that message waits for it only if it is still running.
 - The description of the skill `toolshed-authoring` is shorter. Every session carries it, and it now says only when to open the skill.
 - `find_tool` stays off after you switch it off in a session, also when you resume or reload that session. Since version 1.2.1 it came back.
 - Toolshed names itself to a relay in the header `x-broker-run`, so that the relay's log can say who asked.
