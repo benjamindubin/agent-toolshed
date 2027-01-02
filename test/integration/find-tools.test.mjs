@@ -709,3 +709,128 @@ test("check --questions exits with 2 when the catalog holds more tools than the 
   });
   assert.equal(connections(), 0);
 });
+
+test("an entry for a whole server stands for all its tools, so a large server does not turn the search into one by words", async (t) => {
+  const house = { id: "house", kind: "mcp", name: "Look after the house" };
+  const { dir, find, options } = await fixture(t, {
+    answer: (text) => (text.startsWith("Look after") ? 0.9 : 0),
+    entries: [
+      { ...house, interface: "mcp__my-house__* (an MCP server)" },
+      // It names one tool of its server, and a shell command stands for none.
+      {
+        id: "garden",
+        kind: "mcp",
+        name: "Water it",
+        call: "mcp__garden__water",
+      },
+      { id: "shed", kind: "cli", name: "Tidy up", call: "tidy mcp__shed__*" },
+    ],
+  });
+  const server = many(300).map(({ name, description }) => ({
+    name: `mcp__my_house__${name}`,
+    description,
+  }));
+  const others = [
+    "mcp__my_house_two__lamp",
+    "mcp__garden__water",
+    "mcp__garden__weed",
+    "mcp__shed__open",
+  ].map((name) => ({ name }));
+  await writeJson(join(dir, "tools.json"), [...server, ...others]);
+  const args = ["--catalog", "catalog.json", "--tools", "tools.json", "x"];
+  assert.deepEqual(await find(...args), {
+    status: 0,
+    stdout: "house: mcp__my-house__* (an MCP server)\n",
+    stderr: "",
+  });
+  assert.deepEqual(
+    options()
+      .map((text) => text.split(/[:;]/)[0])
+      .sort(),
+    [
+      "Look after the house",
+      "Tidy up",
+      "Water it",
+      "mcp__garden__weed",
+      "mcp__my_house_two__lamp",
+      "mcp__shed__open",
+    ],
+  );
+});
+
+test("an entry for a whole server also stands for tools whose names keep the server's hyphen", async (t) => {
+  const { dir, find } = await fixture(t, {
+    ...all,
+    entries: [
+      {
+        id: "house",
+        kind: "mcp",
+        name: "Look after the house",
+        interface: "mcp__my-house__*",
+      },
+    ],
+  });
+  await writeJson(join(dir, "tools.json"), [
+    { name: "mcp__my-house__dust" },
+    { name: "mcp__my_house__mop" },
+    { name: "mcp__my-house-two__lamp" },
+  ]);
+  const args = ["--catalog", "catalog.json", "--tools", "tools.json", "x"];
+  assert.deepEqual(lines(await find(...args)), [
+    "house: mcp__my-house__*",
+    "mcp__my-house-two__lamp: mcp__my-house-two__lamp",
+  ]);
+});
+
+test("with --open, an entry for special runs stays for a whole server that the caller has, and leaves otherwise", async (t) => {
+  const { dir, find } = await fixture(t, {
+    ...all,
+    entries: [
+      {
+        id: "house",
+        kind: "mcp",
+        name: "Look after the house",
+        interface: "mcp__my-house__*",
+        call: "only in a sealed run",
+      },
+    ],
+  });
+  const args = ["--catalog", "catalog.json", "--tools", "tools.json", "x"];
+  const lamp = { name: "lamp" };
+  await writeJson(join(dir, "tools.json"), [
+    lamp,
+    { name: "mcp__my_house__dust" },
+  ]);
+  // The entry's warning comes with the server's tools, and they are not listed beside it.
+  assert.deepEqual(lines(await find("--open", ...args)), [
+    "house: only in a sealed run",
+    "lamp: lamp",
+  ]);
+  await writeJson(join(dir, "tools.json"), [lamp]);
+  assert.deepEqual(lines(await find("--open", ...args)), ["lamp: lamp"]);
+});
+
+test("with --open, an entry for special runs leaves when another entry stands for the same server", async (t) => {
+  const house = { kind: "mcp", interface: "mcp__my-house__*" };
+  const { dir, find } = await fixture(t, {
+    ...all,
+    entries: [
+      { ...house, id: "house", name: "Look after the house" },
+      {
+        ...house,
+        id: "house-sealed",
+        name: "Look after the house alone",
+        call: "only in a sealed run",
+      },
+    ],
+  });
+  await writeJson(join(dir, "tools.json"), [{ name: "mcp__my_house__dust" }]);
+  const args = ["--catalog", "catalog.json", "--tools", "tools.json", "x"];
+  assert.deepEqual(lines(await find("--open", ...args)), [
+    "house: mcp__my-house__*",
+  ]);
+  assert.deepEqual(lines(await find(...args)), [
+    "house-sealed: only in a sealed run",
+    "house: mcp__my-house__*",
+  ]);
+});

@@ -2,11 +2,11 @@
 // session, answers with the count and changes nothing. No model is asked.
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { namespaceOf } from "../lib/catalog.mjs";
 import { messages } from "../lib/messages.mjs";
 import {
   codemodeAlone,
   NAME,
-  namespaceOf,
   PIS_SEARCH,
   settings,
   sourceOf,
