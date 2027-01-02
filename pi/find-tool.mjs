@@ -308,11 +308,29 @@ export default function findTool(pi) {
   // Whether the finder is at work in this session, and whether it hides the other tools.
   let atWork = false;
   let hiding = false;
-  // Whether the finder steps aside: until its first check has passed, and for a model on the person's list.
+  // Whether the finder steps aside: until the session starts, when its first check fails, and for a model on the person's list.
   let aside = true;
   let works = false;
   // After a reload or at the end of a session, Pi's objects may not be touched.
   const over = new AbortController();
+  /** Whether the settings or the catalog cannot be read, and what is said about a package file that cannot be used, which
+   * leaves the finder at work. No network is used. @returns {Promise<{broken: string, skipped: string}>} */
+  const check = async () => {
+    try {
+      const { catalog } = await readSettings(undefined);
+      if (!catalog) return { broken: "", skipped: entries().notices };
+      const { code, said } = await toolshed(["sources"], {
+        signal: over.signal,
+      });
+      return code === 0
+        ? { broken: "", skipped: said }
+        : { broken: said || `exit ${code}`, skipped: "" };
+    } catch (error) {
+      return { broken: errorMessage(error), skipped: "" };
+    }
+  };
+  /** The first check. The session starts without waiting for it, and the first message waits. @type {Promise<void> | undefined} */
+  let checked;
 
   /** Whether this session has codemode. */
   const scripts = () => pi.getActiveTools().includes("codemode");
@@ -561,8 +579,11 @@ export default function findTool(pi) {
 
   /** Pi prepares the loadout again. */
   const again = () => pi.setActiveTools(pi.getActiveTools());
-  /** @param {any} model */
-  const follow = (model) => {
+  /** @type {any} */
+  let model;
+  /** @param {any} chosen */
+  const follow = (chosen) => {
+    model = chosen;
     const list = settings().allToolsFor;
     const next =
       !works ||
@@ -575,58 +596,44 @@ export default function findTool(pi) {
   };
 
   pi.on("session_shutdown", () => over.abort());
-  pi.on(
-    "session_start",
-    async (/** @type {any} */ event, /** @type {any} */ ctx) => {
-      // Not while Pi loads its extensions: Pi does not start when two of them then add a tool of one name.
-      const other = pi
-        .getAllTools()
-        .find((/** @type {Any} */ tool) => tool.name === NAME);
-      if (other) {
-        ctx.ui.notify(messages.finderNotAlone(sourceOf(other)), "warning");
-        return;
-      }
-      // Pi turns a late tool on, even when the person switched it off in this session. With defaultActive false, a finder
-      // that the session knows is turned on only when it was on there.
-      pi.registerTool(
-        restored(pi, ctx, event.reason === "reload")
-          ? { ...finder, defaultActive: false }
-          : finder,
-      );
-      if (
-        pi.getActiveTools().includes(NAME) &&
-        !ctx.sessionManager
-          .getBranch()
-          .some(
-            (/** @type {any} */ entry) =>
-              entry.type === "custom" && entry.customType === ADDED,
-          )
-      )
-        pi.appendEntry(ADDED);
-      // Settings or a catalog that cannot be read show themselves here, before a tool leaves the view. No network is used.
-      let broken = "";
-      // A package file that cannot be used leaves the finder at work.
-      let skipped = "";
-      try {
-        const { catalog } = await readSettings(undefined);
-        if (catalog) {
-          const { code, said } = await toolshed(["sources"], {
-            signal: over.signal,
-          });
-          if (code !== 0) broken = said || `exit ${code}`;
-          else skipped = said;
-        } else skipped = entries().notices;
-      } catch (error) {
-        broken = errorMessage(error);
-      }
+  pi.on("session_start", (/** @type {any} */ event, /** @type {any} */ ctx) => {
+    // Not while Pi loads its extensions: Pi does not start when two of them then add a tool of one name.
+    const other = pi
+      .getAllTools()
+      .find((/** @type {Any} */ tool) => tool.name === NAME);
+    if (other) {
+      ctx.ui.notify(messages.finderNotAlone(sourceOf(other)), "warning");
+      return;
+    }
+    // Pi turns a late tool on, even when the person switched it off in this session. With defaultActive false, a finder
+    // that the session knows is turned on only when it was on there.
+    pi.registerTool(
+      restored(pi, ctx, event.reason === "reload")
+        ? { ...finder, defaultActive: false }
+        : finder,
+    );
+    if (
+      pi.getActiveTools().includes(NAME) &&
+      !ctx.sessionManager
+        .getBranch()
+        .some(
+          (/** @type {any} */ entry) =>
+            entry.type === "custom" && entry.customType === ADDED,
+        )
+    )
+      pi.appendEntry(ADDED);
+    inView = staysInView(pi);
+    works = true;
+    follow(ctx.model);
+    // Settings or a catalog that cannot be read bring every tool back into view before the first request.
+    checked = check().then(({ broken, skipped }) => {
       if (over.signal.aborted) return;
-      inView = staysInView(pi);
       works = broken === "";
       if (!works) ctx.ui.notify(messages.finderAside(broken), "warning");
       else if (skipped) ctx.ui.notify(skipped, "warning");
-      follow(ctx.model);
-    },
-  );
+      follow(model);
+    });
+  });
   pi.on("model_select", (/** @type {any} */ event) => follow(event.model));
 
   /** @type {string[] | undefined} */
@@ -643,7 +650,9 @@ export default function findTool(pi) {
   };
 
   // Pi leaves out the rules of a tool that is not in view. The finder's own rule also names what needs no search.
-  pi.on("before_agent_start", (/** @type {any} */ event) => {
+  pi.on("before_agent_start", async (/** @type {any} */ event) => {
+    await checked;
+    if (over.signal.aborted) return;
     const options = event.systemPromptOptions;
     const { named, covers, texts, listTools } = settings();
     const forms = usable()

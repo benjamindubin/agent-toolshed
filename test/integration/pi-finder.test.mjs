@@ -51,7 +51,14 @@ async function load(
     assert.equal(gone, false, "the old session was touched");
     return value;
   };
-  findTool({
+  let begun = false;
+  /** Loads the finder as Pi does, once, before a session starts. */
+  const begin = () => {
+    if (begun) return;
+    begun = true;
+    findTool(pi);
+  };
+  const pi = {
     registerTool: (/** @type {any} */ one) => {
       finder = one;
     },
@@ -68,10 +75,11 @@ async function load(
     },
     getPendingNamespaces: () =>
       live(pending.map((name) => ({ namespace: { name } }))),
-  });
+  };
   const notify = (/** @type {string} */ text) => notices.push(live(text));
-  const start = () =>
-    on.session_start?.(
+  const start = () => {
+    begin();
+    return on.session_start?.(
       {},
       {
         model: null,
@@ -79,8 +87,11 @@ async function load(
         sessionManager: { getBranch: () => branch },
       },
     );
+  };
+  const send = () => on.before_agent_start?.({});
   return {
     dir,
+    begin,
     notices,
     prepared: () => prepared,
     added: () => Boolean(finder),
@@ -91,13 +102,20 @@ async function load(
       on.session_shutdown?.({});
       gone = true;
     },
-    /** What the start of a session says about the finder. @returns {string[]} */
-    rules: () => {
+    /** Sends a message. */
+    send,
+    /** Starts a session and sends its first message. */
+    first: async () => {
+      await start();
+      await send();
+    },
+    /** What the start of a session says about the finder. @returns {Promise<string[]>} */
+    rules: async () => {
       /** @type {any} */
       const options = { toolGuidelines: {} };
       const all = [{ name: "codemode" }, ...tools];
       finder.prepareLoadout({ declared: all, callable: all });
-      on.before_agent_start?.({ systemPromptOptions: options });
+      await on.before_agent_start?.({ systemPromptOptions: options });
       return options.toolGuidelines.find_tool ?? [];
     },
     ask: async (/** @type {string} */ job) => {
@@ -123,13 +141,14 @@ test("servers that still connect are named, and the search goes on without them"
 
 test("a broken catalog is said once, and every tool stays in view", async (t) => {
   const pi = await load(t, { settings: { catalog: "/nowhere/catalog.json" } });
-  await pi.start();
+  await pi.first();
   assert.equal(pi.notices.length, 1);
   assert.match(
     pi.notices[0] ?? "",
     /^Toolshed cannot search, so every tool stays in view\. .*catalog/,
   );
-  assert.equal(pi.prepared(), 0);
+  // Once to hide the tools, and once to bring them back before the first request.
+  assert.equal(pi.prepared(), 2);
 });
 
 test("beside another find_tool, the finder adds and hides nothing, and says once whose tool is there", async (t) => {
@@ -150,15 +169,19 @@ test("beside another find_tool, the finder adds and hides nothing, and says once
 
 test("a finder that works says nothing", async (t) => {
   const pi = await load(t, {});
-  await pi.start();
+  await pi.first();
   assert.deepEqual([pi.notices.length, pi.prepared()], [0, 1]);
 });
 
 test("a reload during the first check or a search touches nothing of the old session", async (t) => {
-  const starting = await load(t, {});
-  const started = starting.start();
+  // A catalog that cannot be read, because only then the check has something to say when it ends.
+  const starting = await load(t, {
+    settings: { catalog: "/nowhere/catalog.json" },
+  });
+  const first = starting.first();
   starting.end();
-  await started;
+  await first;
+  assert.deepEqual(starting.notices, []);
   const asking = await load(t, { tools: [tool("lamp_on", "Turn on a lamp.")] });
   await asking.start();
   const answer = asking.ask("turn on a lamp");
@@ -184,6 +207,17 @@ async function catalogOf(dir, entries) {
     JSON.stringify({ catalog: join(dir, "catalog.json") }),
   );
 }
+
+test("nothing runs while Pi loads, a session starts without waiting for the first check, and its first message waits", async (t) => {
+  const pi = await load(t, { settings: { catalog: "/nowhere/catalog.json" } });
+  const before = process.getActiveResourcesInfo();
+  pi.begin();
+  assert.deepEqual(process.getActiveResourcesInfo(), before);
+  await pi.start();
+  assert.deepEqual([pi.notices.length, pi.prepared()], [0, 1]);
+  await pi.send();
+  assert.equal(pi.notices.length, 1);
+});
 
 test("an entry for whole servers leads to their tools, also when a server's name has a hyphen", async (t) => {
   const many = Array.from({ length: 7 }, (_, i) => tool(`mcp__big_one__t${i}`));
@@ -230,7 +264,7 @@ test("the start of a session shows a program that the settings name by its entry
     },
   ]);
   await pi.start();
-  const rules = pi.rules();
+  const rules = await pi.rules();
   assert.match(rules[1] ?? "", /tools\.lamp_on\(/);
   assert.deepEqual(rules.slice(2), ["In a shell: tix list"]);
 });
@@ -494,7 +528,7 @@ const sprinkler = {
 test("a package's program is found without a catalog, and its ID gives the details", async (t) => {
   const pi = await load(t, {});
   install(pi.dir, "sprinkler", offered(sprinkler));
-  await pi.start();
+  await pi.first();
   assert.deepEqual([pi.notices, pi.prepared()], [[], 1]);
   assert.match(
     await pi.ask("water the plants"),
@@ -529,7 +563,7 @@ test("a package file that cannot be used is named, and the finder goes on", asyn
   install(pi.dir, "sprinkler", offered(sprinkler));
   install(pi.dir, "broken", "{");
   const notice = /toolshed: Skipped package entry file .*broken\.json/;
-  await pi.start();
+  await pi.first();
   assert.equal(pi.notices.length, 1);
   assert.match(pi.notices[0] ?? "", notice);
   assert.equal(pi.prepared(), 1);
@@ -546,7 +580,7 @@ test("beside a catalog, a package file that cannot be used is named at the start
     { id: "lamp", kind: "cli", name: "Light a lamp", call: "lamp on" },
   ]);
   install(pi.dir, "broken", "{");
-  await pi.start();
+  await pi.first();
   assert.equal(pi.notices.length, 1);
   assert.match(
     pi.notices[0] ?? "",

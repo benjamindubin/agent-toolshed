@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Pi starts faster with the finder. A session no longer waits for the finder's check of your catalog. The check runs while you write your first message, and that message waits for it only if it is still running.
 - An entry for a whole MCP server, with `mcp__SERVER__*` in its `interface`, now stands for all its tools in a search. Before, each of them counted. A server with hundreds of tools made every search one by words, also with a classifier.
 - The description of the skill `toolshed-authoring` is shorter. Every session carries it, and it now says only when to open the skill.
 - `find_tool` stays off after you switch it off in a session, also when you resume or reload that session. Since version 1.2.1 it came back.
